@@ -20,7 +20,9 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.2a UK mobile number normalisation to E.164 as a pure function in `packages/shared`, with tests.
   - [x] T05.2b `otp_challenges` table and an OTP service: keyed phone hash, 6-digit code, hashed code and expiry stored, code sent through the SMS provider; tests.
   - [x] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
-  - [ ] T05.3 Verify code, issue JWT session, auth guard.
+  - [ ] T05.3a Verify a code: `OtpService.verifyCode` with a 5-attempt limit per code, single use and expiry, safe under concurrent requests; tests.
+  - [ ] T05.3b Sign in: find or create the user (date of birth becomes optional until T06), issue a JWT (`jose`, `JWT_SECRET` configured like the other keys), `POST /auth/otp/verify`; tests.
+  - [ ] T05.3c Auth guard and `@CurrentUserId()` decorator that reject missing, bad, expired and suspended-user tokens; tests.
   - [ ] T05.4 Rate limiting and abuse-case tests.
 - [ ] **T06 18+ age check.** Depends on T05.
   - [ ] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
