@@ -13,3 +13,4 @@ export type {
   VerifyOtpBody,
   VerifyOtpResponse,
 } from './auth.js';
+export type { StartVerificationResponse } from './verification.js';

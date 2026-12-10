@@ -96,3 +96,9 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 Claude adds ideas here instead of building unrequested features.
 
 - **Defence in depth for row-level security (T04):** in hosted environments, connect the API as a non-superuser, non-owner role with `FORCE ROW LEVEL SECURITY` on the member tables, and give system jobs a separate role with its own policies. That way a missed `withUser` fails closed instead of bypassing the policies. Needs a decision about roles in the hosting set-up.
+
+## 2026-12-10 — T07.1 face check session (Claude)
+
+- `POST /verification/session` (member token) calls the verification vendor through `VerificationProvider` (mock only; production refuses to start without a real vendor) and records a `verifications` row with `method = 'face_check'`, the vendor's reference and no result yet. The vendor is sent only our opaque row id, nothing personal. If the vendor fails, nothing is stored and the member gets a fixed 503 message.
+- 409 if already verified. At most 5 sessions per member per hour (429 with `Retry-After`), counted from the new `verifications.created_at` column, because each session is a paid vendor call. The count and insert are not one atomic step, so a burst of parallel requests could overshoot by a few; acceptable as a cost backstop.
+- A session never changes `users.status`: only the result handling in T07.2 will do that.

@@ -33,7 +33,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T06.2b `POST /auth/signup`: sign-up-only token plus date of birth; under-18 or unconfirmed is refused and nothing is stored (no `users` row, date of birth never logged); an adult gets a `users` row and a member token; tests.
   - [x] T06.2c Adult gate: member routes re-check the stored date of birth and refuse anyone under 18, so no under-18 account can reach other profiles; tests.
 - [ ] **T07 Face check flow.** Depends on T06.
-  - [ ] T07.1 Verification vendor interface and mock; `POST /verification/session`.
+  - [x] T07.1 Verification vendor interface and mock; `POST /verification/session`.
   - [ ] T07.2 Result handling: pending → verified or failed; failures go to a review queue table.
   - [ ] T07.3 Visibility gate: only verified users appear in any profile query; tests.
 - [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
