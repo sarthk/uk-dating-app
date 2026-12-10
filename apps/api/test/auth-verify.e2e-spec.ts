@@ -51,7 +51,7 @@ describe.skipIf(!adminUrl)('POST /auth/verify against a real database', () => {
 
   beforeEach(async () => {
     sms.clear();
-    await testDb.client.query('TRUNCATE otp_challenges, users CASCADE');
+    await testDb.client.query('TRUNCATE otp_challenges, otp_request_limits, users CASCADE');
   });
 
   async function requestCode(): Promise<string> {

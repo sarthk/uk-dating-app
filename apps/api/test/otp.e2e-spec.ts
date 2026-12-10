@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
-import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, OtpService } from '../src/auth/otp.service.js';
+import {
+  OTP_MAX_ATTEMPTS,
+  OTP_REQUEST_LIMIT,
+  OTP_REQUEST_WINDOW_SECONDS,
+  OTP_TTL_SECONDS,
+  OtpRateLimitedError,
+  OtpService,
+} from '../src/auth/otp.service.js';
 import { MockSmsProvider } from '../src/auth/sms/mock-sms-provider.js';
 import type { SmsProvider } from '../src/auth/sms/sms-provider.js';
 import { withUser } from '../src/database/with-user.js';
@@ -30,7 +37,7 @@ describe.skipIf(!adminUrl)('OtpService.requestCode', () => {
   });
 
   beforeEach(async () => {
-    await testDb.client.query('TRUNCATE otp_challenges');
+    await testDb.client.query('TRUNCATE otp_challenges, otp_request_limits');
     sms = new MockSmsProvider();
     service = new OtpService(testDb.client, hasher, sms, () => NOW);
   });
@@ -71,8 +78,9 @@ describe.skipIf(!adminUrl)('OtpService.requestCode', () => {
 
   it('always makes a six digit code, with leading zeros kept', async () => {
     for (let index = 0; index < 60; index += 1) {
-      await service.requestCode(PHONE);
-      expect(codeSentTo(PHONE)).toMatch(/^\d{6}$/);
+      const phone = `+4477009${String(10000 + index)}`;
+      await service.requestCode(phone);
+      expect(codeSentTo(phone)).toMatch(/^\d{6}$/);
     }
   });
 
@@ -109,6 +117,118 @@ describe.skipIf(!adminUrl)('OtpService.requestCode', () => {
     expect(JSON.stringify(rows)).not.toContain('7700900123');
   });
 
+  describe('request limit per number', () => {
+    const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+    const limited = (seconds: number) =>
+      new OtpService(testDb.client, hasher, sms, () => at(seconds));
+
+    it('allows the limit, then refuses without storing or sending anything more', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+
+      await expect(service.requestCode(PHONE)).rejects.toBeInstanceOf(OtpRateLimitedError);
+      expect(sms.sent).toHaveLength(OTP_REQUEST_LIMIT);
+      const { rows } = await testDb.client.query(
+        'SELECT count(*)::int AS total FROM otp_challenges',
+      );
+      expect(rows[0]?.total).toBe(OTP_REQUEST_LIMIT);
+    });
+
+    it('keeps the last code usable when a further request is refused', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+      const lastCode = codeSentTo(PHONE);
+      await expect(service.requestCode(PHONE)).rejects.toBeInstanceOf(OtpRateLimitedError);
+
+      await expect(service.verifyCode(PHONE, lastCode)).resolves.toMatchObject({ verified: true });
+    });
+
+    it('says how long to wait, counted from the start of the window', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+
+      const error = await limited(100)
+        .requestCode(PHONE)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(OtpRateLimitedError);
+      expect((error as OtpRateLimitedError).retryAfterSeconds).toBe(
+        OTP_REQUEST_WINDOW_SECONDS - 100,
+      );
+      expect(String((error as Error).message)).not.toContain('7700900123');
+    });
+
+    it('accepts requests again once the window has passed, and starts a fresh count', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+
+      const later = limited(OTP_REQUEST_WINDOW_SECONDS);
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await later.requestCode(PHONE);
+      }
+      await expect(later.requestCode(PHONE)).rejects.toBeInstanceOf(OtpRateLimitedError);
+    });
+
+    it('still refuses one second before the window ends', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+
+      await expect(
+        limited(OTP_REQUEST_WINDOW_SECONDS - 1).requestCode(PHONE),
+      ).rejects.toBeInstanceOf(OtpRateLimitedError);
+    });
+
+    it('counts each number separately', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+
+      await expect(service.requestCode('+447700900124')).resolves.toBeDefined();
+    });
+
+    it('lets no more than the limit through when many requests arrive at once', async () => {
+      const pool = new pg.Pool({ connectionString: testDb.url, max: 10 });
+      try {
+        const parallel = new OtpService(pool, hasher, sms, () => NOW);
+        const results = await Promise.allSettled(
+          Array.from({ length: 12 }, () => parallel.requestCode(PHONE)),
+        );
+
+        expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(
+          OTP_REQUEST_LIMIT,
+        );
+        expect(sms.sent).toHaveLength(OTP_REQUEST_LIMIT);
+      } finally {
+        await pool.end();
+      }
+    });
+
+    it('stores only a hash of the number, and is closed to signed-in members', async () => {
+      await service.requestCode(PHONE);
+      const { rows } = await testDb.client.query('SELECT * FROM otp_request_limits');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.phone_hash).toBe(hasher.phoneHash(PHONE));
+      expect(JSON.stringify(rows)).not.toContain('7700900123');
+
+      const member = await insertUser(testDb.client, 'otp-limit-member');
+      const pool = new pg.Pool({ connectionString: testDb.url, max: 1 });
+      try {
+        await expect(
+          withUser(pool, member, (client) => client.query('SELECT * FROM otp_request_limits')),
+        ).rejects.toThrow(/permission denied/);
+        await expect(
+          withUser(pool, member, (client) => client.query('DELETE FROM otp_request_limits')),
+        ).rejects.toThrow(/permission denied/);
+      } finally {
+        await pool.end();
+      }
+    });
+  });
+
   it('is not readable or writable by signed-in members', async () => {
     await service.requestCode(PHONE);
     const member = await insertUser(testDb.client, 'otp-member');
@@ -142,7 +262,7 @@ describe.skipIf(!adminUrl)('OtpService.verifyCode', () => {
   });
 
   beforeEach(async () => {
-    await testDb.client.query('TRUNCATE otp_challenges');
+    await testDb.client.query('TRUNCATE otp_challenges, otp_request_limits');
     sms = new MockSmsProvider();
     now = NOW;
     service = new OtpService(testDb.client, hasher, sms, () => now);

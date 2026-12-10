@@ -5,6 +5,16 @@ import type { SmsProvider } from './sms/sms-provider.js';
 
 export const OTP_TTL_SECONDS = 600;
 export const OTP_MAX_ATTEMPTS = 5;
+// At most this many codes can be requested for one number in each window.
+export const OTP_REQUEST_LIMIT = 3;
+export const OTP_REQUEST_WINDOW_SECONDS = 600;
+
+// Carries no phone number or code, so it is safe to log.
+export class OtpRateLimitedError extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super('Too many codes requested for this number.');
+  }
+}
 
 // Wrong, expired, used, replaced and locked-out codes all look the same to the caller, so the
 // answer cannot be used to learn anything about a number.
@@ -19,10 +29,13 @@ export class OtpService {
   ) {}
 
   // `phone` must already be normalised to E.164. Never log it or the code.
+  // Throws OtpRateLimitedError, before anything is stored or sent, once the number has used up its
+  // requests for the window. The answer is the same for members and non-members.
   async requestCode(phone: string): Promise<{ expiresAt: Date }> {
     const phoneHash = this.hasher.phoneHash(phone);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const now = this.now();
+    await this.takeRequestSlot(phoneHash, now);
     const expiresAt = new Date(now.getTime() + OTP_TTL_SECONDS * 1000);
 
     // One statement, so a new request closes any older open code for this phone atomically.
@@ -40,6 +53,34 @@ export class OtpService {
     );
 
     return { expiresAt };
+  }
+
+  // One atomic upsert counts the request. When the window has run out it starts a new one;
+  // otherwise it only counts while under the limit, and returns no row once the limit is reached.
+  // Parallel requests queue on the row lock and re-check the condition, so they cannot exceed it.
+  private async takeRequestSlot(phoneHash: string, now: Date): Promise<void> {
+    const { rows } = await this.db.query(
+      `INSERT INTO otp_request_limits AS l (phone_hash, window_start, requests)
+       VALUES ($1, $2::timestamptz, 1)
+       ON CONFLICT (phone_hash) DO UPDATE SET
+         window_start = CASE WHEN l.window_start + make_interval(secs => $3::int) <= $2::timestamptz
+                             THEN $2::timestamptz ELSE l.window_start END,
+         requests = CASE WHEN l.window_start + make_interval(secs => $3::int) <= $2::timestamptz
+                         THEN 1 ELSE l.requests + 1 END
+       WHERE l.window_start + make_interval(secs => $3::int) <= $2::timestamptz
+          OR l.requests < $4::int
+       RETURNING l.requests`,
+      [phoneHash, now, OTP_REQUEST_WINDOW_SECONDS, OTP_REQUEST_LIMIT],
+    );
+    if (rows.length === 1) return;
+
+    const { rows: window } = await this.db.query<{ window_start: Date }>(
+      'SELECT window_start FROM otp_request_limits WHERE phone_hash = $1',
+      [phoneHash],
+    );
+    const windowStart = window[0]?.window_start ?? now;
+    const resetAt = windowStart.getTime() + OTP_REQUEST_WINDOW_SECONDS * 1000;
+    throw new OtpRateLimitedError(Math.max(1, Math.ceil((resetAt - now.getTime()) / 1000)));
   }
 
   // `phone` must already be normalised to E.164. Never log it or the code. Only the newest open

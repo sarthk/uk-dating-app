@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — T05.4 OTP rate limiting (Claude)
+
+- **Per number: 3 codes per 10 minutes**, counted in a new `otp_request_limits` table (phone hash, window start, count) with one atomic upsert, so the limit holds across API instances and parallel requests cannot exceed it. Fixed window; a refused request stores and sends nothing, and the last code stays usable. The 429 answer is identical for members and strangers.
+- Rows in `otp_request_limits` are never deleted yet (one small row per number that ever asked). A clean-up job for old rows can come with the job runner in T13.
+
 ## 2026-12-10 — One session-token module, #15 (Claude)
 
 Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the plan is no `users` row until the date of birth is checked in T06, so a new number needs a sign-up-only token. Removed `SessionTokenService`, its spec and `JWT_SECRET`, and merged the duplicated T05 steps into one list (T05.3a to T05.3d). Suspended members are still stopped by the auth guard checking status, not by the token.

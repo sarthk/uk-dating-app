@@ -10,7 +10,12 @@ import { SessionTokens } from '../src/auth/session-tokens.js';
 import { MockSmsProvider } from '../src/auth/sms/mock-sms-provider.js';
 import { SMS_PROVIDER } from '../src/auth/sms/sms-provider.js';
 import { DatabaseService } from '../src/database/database.service.js';
-import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
+import {
+  adminUrl,
+  createTestDatabase,
+  insertUser,
+  type TestDatabase,
+} from './helpers/test-database.js';
 
 describe.skipIf(!adminUrl)('POST /auth/otp against a real database', () => {
   const hasher = new AuthHasher(randomBytes(32).toString('base64'), 'test');
@@ -44,7 +49,7 @@ describe.skipIf(!adminUrl)('POST /auth/otp against a real database', () => {
 
   beforeEach(async () => {
     sms.clear();
-    await testDb.client.query('TRUNCATE otp_challenges');
+    await testDb.client.query('TRUNCATE otp_challenges, otp_request_limits');
   });
 
   it('texts a code to the number and stores only hashes', async () => {
@@ -84,5 +89,26 @@ describe.skipIf(!adminUrl)('POST /auth/otp against a real database', () => {
     expect(sms.sent).toHaveLength(0);
     const { rows } = await testDb.client.query('SELECT count(*)::int AS total FROM otp_challenges');
     expect(rows[0]?.total).toBe(0);
+  });
+
+  it('refuses a fourth code request for a number with 429, the same for members and strangers', async () => {
+    await insertUser(testDb.client, hasher.phoneHash('+447700900124'));
+    const outcome = async (phone: string) => {
+      const statuses: number[] = [];
+      let last: request.Response | undefined;
+      for (let count = 0; count < 4; count += 1) {
+        last = await request(app.getHttpServer()).post('/auth/otp').send({ phone });
+        statuses.push(last.status);
+      }
+      return { statuses, body: last?.body, retryAfter: last?.headers['retry-after'] };
+    };
+
+    const member = await outcome('07700 900124');
+    const stranger = await outcome('07700 900125');
+
+    expect(member.statuses).toEqual([202, 202, 202, 429]);
+    expect(stranger).toEqual(member);
+    expect(member.retryAfter).toMatch(/^\d+$/);
+    expect(sms.sent).toHaveLength(6);
   });
 });

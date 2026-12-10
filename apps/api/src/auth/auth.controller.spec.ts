@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthController } from './auth.controller.js';
 import { MemberLookup } from './member-lookup.js';
-import { OTP_TTL_SECONDS, OtpService } from './otp.service.js';
+import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
 import {
   MEMBER_TOKEN_TTL_SECONDS,
   SessionTokens,
@@ -71,6 +71,21 @@ describe('POST /auth/otp', () => {
     expect(response.body.errors).toEqual([
       { field: 'phone', message: 'Enter a UK mobile number, for example 07700 900123.' },
     ]);
+  });
+
+  it('answers 429 with Retry-After and a fixed message when the number has asked too often', async () => {
+    requestCode.mockRejectedValue(new OtpRateLimitedError(240));
+
+    const response = await request(app.getHttpServer())
+      .post('/auth/otp')
+      .send({ phone: '07700 900123' })
+      .expect(429);
+
+    expect(response.headers['retry-after']).toBe('240');
+    expect(response.body.message).toBe(
+      'You have asked for too many codes. Please wait a few minutes and try again.',
+    );
+    expect(JSON.stringify(response.body)).not.toContain('7700900123');
   });
 
   it('answers 503 with a fixed message, and no detail, when the code cannot be sent', async () => {
