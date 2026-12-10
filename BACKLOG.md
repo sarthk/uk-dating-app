@@ -22,8 +22,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
   - [x] T05.3a `OtpService.verifyCode`: checks the code against the newest open challenge, honours expiry, allows at most 5 wrong attempts, single use (closes the challenge on success), safe under concurrent requests; tests.
   - [x] T05.3b Session tokens: `SessionTokens` (`jose`, HS256, key `SESSION_JWT_KEY` from env, dev key in `.env.example` only, refused in production). Member tokens last 7 days; sign-up-only tokens last 30 minutes; tests.
-  - [ ] T05.3c `POST /auth/verify`: returns a member token for an existing member, or a sign-up-only token for a new number (no `users` row until the date of birth is known in T06); tests.
-  - [ ] T05.3d Auth guard and `@CurrentUser()` decorator that reject missing, bad, expired and suspended-user tokens, and sign-up-only tokens on member routes; tests.
+  - [x] T05.3c `POST /auth/verify`: returns a member token for an existing member, or a sign-up-only token for a new number (no `users` row until the date of birth is known in T06); tests.
+  - [x] T05.3d Auth guard and `@CurrentUser()` decorator that reject missing, bad, expired and suspended-user tokens, and sign-up-only tokens on member routes; tests.
   - [ ] T05.4 Rate limiting and abuse-case tests.
 - [ ] **T06 18+ age check.** Depends on T05.
   - [ ] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
