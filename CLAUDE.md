@@ -24,7 +24,10 @@ Work happens in small steps (see `BACKLOG.md`): one task per pull request, at mo
    - A **draft** `claude/` PR is a task in progress: continue it (step 3).
    - A non-draft PR with failing checks, or `Reviewer:` / owner comments asking for changes that are not yet addressed: fix it on its branch, push, reply with a `Builder:` comment listing what changed, and stop.
    - A non-draft PR waiting for review, or approved and waiting for the owner to merge: stop immediately with no message. Only one `claude/` PR is in flight at a time.
-   - No open `claude/` PR: start the next task (step 2).
+   - Open issues labelled `qa-critical` (found by the reviewer's QA audit): fix them before anything else, even before continuing a draft.
+   - Open issues labelled `qa`: fix them before starting a new task.
+   - To fix QA issues: branch `claude/fix-<issue-number>-<slug>` from the latest `main`, fix one issue (or up to three small related ones) with a test that fails before the fix and passes after, run the relevant checks, and open a normal (non-draft) PR whose body says `Fixes #<n>` for each issue. It counts as the one PR in flight.
+   - No open `claude/` PR and no open QA issues: start the next task (step 2).
 2. Start a task: take the first unchecked, unblocked task in `BACKLOG.md` whose dependencies are merged into `main`. Create `claude/<task-id>-<short-slug>` from the latest `main`, push it, and open a **draft** PR at once (`gh api repos/sarthk/uk-dating-app/pulls -f title=... -f head=<branch> -f base=main -f body=... -F draft=true`), using the PR template.
 3. Do the next unchecked step of the task on its branch. Read only the files and spec sections the step needs. Write tests for the step, run the relevant lint, typecheck and tests, then commit with the step ID in the message (for example `T03.2: migration tool`), tick the step in `BACKLOG.md` in the same commit, and push immediately.
 4. If that was quick, do one more step the same way. Then stop: never more than two steps per run.
@@ -34,16 +37,22 @@ Work happens in small steps (see `BACKLOG.md`): one task per pull request, at mo
 
 ## How each reviewer run works
 
-The reviewer did not write the code and must review it as a sceptical outsider.
+The reviewer did not write the code and must check it as a sceptical outsider. It has two jobs: review each pull request, and act as a manual tester of everything merged into `main` so far, so nothing broken stays shipped.
 
-1. Read the four files above.
-2. First, with one or two `gh api` calls, find open, non-draft `claude/` PRs not labelled `needs-owner` whose latest commit has no `Reviewer:` verdict yet. If there are none, stop immediately with no message. For each one, oldest first:
-   1. Check out the branch. Install, then run lint, typecheck and tests (and wait for GitHub checks if CI exists). Anything failing, or merge conflicts with `main`, → comment `Reviewer: changes requested` with the failures (or "rebase on main") and move on. The builder fixes it on its next run.
-   2. Read the whole diff against: the task's acceptance criteria in `BACKLOG.md` and `docs/spec.md`; the design principles in spec §2; every hard rule below; security (input validation, auth checks, blocks and visibility enforced, no secrets, no personal data in logs, special category data encrypted and access-controlled); test quality (tests actually exercise the acceptance criteria).
-   3. **Escalate instead of merging** — add label `needs-owner` and a `Reviewer:` comment explaining why — if the PR: edits the "Hard rules" or "How each reviewer run works" sections of this file; removes or weakens CI, lint rules or tests; adds real credentials or wires a real vendor; changes the product principles; or needs a product decision.
+1. Read `CLAUDE.md` and `BACKLOG.md`; read only the spec sections the work in front of you needs.
+2. **Pull request review.** With one or two `gh api` calls, find open, non-draft `claude/` PRs not labelled `needs-owner` whose latest commit has no `Reviewer:` verdict yet. For each one, oldest first:
+   1. Check out the branch. Install, then run lint, typecheck and tests (and check the GitHub checks). Anything failing, or merge conflicts with `main`, → comment `Reviewer: changes requested` with the failures (or "rebase on main") and move on. The builder fixes it on its next run.
+   2. Read the whole diff against: the task's acceptance criteria in `BACKLOG.md` and `docs/spec.md`; the design principles in spec §2; every hard rule below; security (input validation, auth checks, blocks and visibility enforced, no secrets, no personal data in logs, special category data encrypted and access-controlled); test quality (tests actually exercise the acceptance criteria). For a QA fix PR, also confirm the issue it names is really fixed.
+   3. **Escalate instead of approving** — add label `needs-owner` and a `Reviewer:` comment explaining why — if the PR: edits the "Hard rules" or "How each reviewer run works" sections of this file; removes or weakens CI, lint rules or tests; adds real credentials or wires a real vendor; changes the product principles; or needs a product decision.
    4. If anything else needs fixing → comment `Reviewer: changes requested` with a numbered list and move on.
    5. If everything passes → comment `Reviewer: approved` with a two-line summary. Do not merge; the owner merges approved PRs.
-3. Never push code to a PR branch or to `main`, and never merge; the reviewer only comments and labels.
+3. **QA audit of `main`** (when no PR needs review, and at least once a day). The issue labelled `qa-log` records the last audited commit and the time of the last full sweep; update its body at the end of each audit.
+   1. Scope: if the last full sweep was more than 24 hours ago, sweep the whole codebase; otherwise audit only what changed on `main` since the last audited commit. If nothing changed, stop.
+   2. Test it like a manual tester: install, run the full lint, typecheck and test suite, and check the latest CI run on `main`. Start whatever can run here (the API with a test database where Docker or Postgres is available; otherwise rely on CI) and walk the user journeys built so far, happy path and edge cases: bad input, under-18, unverified users being visible, blocked users, rate limits, expired codes, other users' private data.
+   3. Read the code for what tests miss: spec and acceptance criteria not met, hard rules broken, security and privacy problems, personal data in logs, missing accessibility labels, broken migrations, dead or duplicated code.
+   4. File each real problem as a GitHub issue (check open issues first; never file duplicates): title, where it is, steps to reproduce, expected and actual result. Label it `qa`, or `qa-critical` for security, privacy, data loss or anything that breaks the build. Problems that need a product decision get `needs-owner` instead.
+   5. If a merged fix did not really fix its issue, reopen the issue with a comment.
+4. Never push code to any branch, and never merge; the reviewer only reviews, comments, labels and files issues.
 
 ## Hard rules
 
