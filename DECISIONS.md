@@ -54,6 +54,11 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
 
+## 2026-12-10 — Claude handles all issues (owner)
+
+- Product decisions no longer wait for the owner: they get the `decision` label and the builder decides them by the rules in CLAUDE.md ("Decisions"), records them here as "Decided by Claude; owner may override", and builds them.
+- `needs-owner` is kept only for owner-only matters: merging, rule changes, weaker CI or tests, real credentials, vendors or spending, product principles, and legal sign-off.
+
 ## 2026-12-10 — Continuous build and review loop (owner)
 
 - Builder and reviewer hand work to each other without pause until the owner stops them. The builder no longer waits for merges: it starts the next task on top of unmerged ones (stacked PRs), up to five open `claude/` PRs. It keeps the stack pointed at `main` as the owner merges, oldest first.
