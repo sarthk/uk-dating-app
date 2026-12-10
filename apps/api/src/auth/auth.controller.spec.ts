@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { AuthController } from './auth.controller.js';
 import { MemberLookup } from './member-lookup.js';
 import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
@@ -23,7 +24,10 @@ describe('POST /auth/otp', () => {
         { provide: SessionTokens, useValue: {} },
         { provide: MemberLookup, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(ClientRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
   });
@@ -119,7 +123,10 @@ describe('POST /auth/verify', () => {
         { provide: SessionTokens, useValue: { issueMember, issueSignup } },
         { provide: MemberLookup, useValue: { findIdByPhoneHash } },
       ],
-    }).compile();
+    })
+      .overrideGuard(ClientRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
   });

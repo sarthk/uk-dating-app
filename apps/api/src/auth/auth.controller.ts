@@ -7,6 +7,7 @@ import {
   Inject,
   Post,
   Res,
+  UseGuards,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
   type VerifyOtpResponse,
 } from '@uk-dating-app/shared';
 import type { Response } from 'express';
+import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MemberLookup } from './member-lookup.js';
 import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
@@ -29,6 +31,7 @@ import {
 } from './session-tokens.js';
 
 @Controller('auth')
+@UseGuards(ClientRateLimitGuard)
 export class AuthController {
   constructor(
     @Inject(OtpService) private readonly otp: OtpService,
