@@ -18,22 +18,24 @@ All bots post on GitHub as the owner's account, so review comments written by th
 
 ## How each builder run works
 
-Work happens in small steps (see `BACKLOG.md`): one task per pull request, at most two steps per run, every finished step pushed at once, so a run cut off by usage limits loses at most one step.
+The builder and reviewer run in a continuous loop until the owner stops them: the builder builds, the reviewer checks, the builder carries on. The builder never waits for the owner to merge: it starts the next task on top of the unmerged ones ("stacked" pull requests), up to five open `claude/` PRs at a time. Work happens in small steps (see `BACKLOG.md`): at most two steps per run, every finished step pushed at once, so a run cut off by usage limits loses at most one step.
 
-1. First, with one or two `gh api` calls, check open pull requests on branches starting with `claude/` (ignore ones labelled `needs-owner`).
-   - A **draft** `claude/` PR is a task in progress: continue it (step 3).
-   - A non-draft PR with failing checks, or `Reviewer:` / owner comments asking for changes that are not yet addressed: fix it on its branch, push, reply with a `Builder:` comment listing what changed, and stop.
-   - A non-draft PR waiting for review, or approved and waiting for the owner to merge: stop immediately with no message. Only one `claude/` PR is in flight at a time.
-   - Open issues labelled `qa-critical` (found by the reviewer's QA audit): fix them before anything else, even before continuing a draft.
-   - Open issues labelled `qa`: fix them before starting a new task.
-   - To fix QA issues: branch `claude/fix-<issue-number>-<slug>` from the latest `main`, fix one issue (or up to three small related ones) with a test that fails before the fix and passes after, run the relevant checks, and open a normal (non-draft) PR whose body says `Fixes #<n>` for each issue. It counts as the one PR in flight.
-   - No open `claude/` PR and no open QA issues: start the next task (step 2).
-2. Start a task: take the first unchecked, unblocked task in `BACKLOG.md` whose dependencies are merged into `main`. Create `claude/<task-id>-<short-slug>` from the latest `main`, push it, and open a **draft** PR at once (`gh api repos/sarthk/uk-dating-app/pulls -f title=... -f head=<branch> -f base=main -f body=... -F draft=true`), using the PR template.
+1. First, with one or two `gh api` calls, check open pull requests on branches starting with `claude/` and open QA issues (ignore anything labelled `needs-owner`). Then, in this order:
+   1. **Keep the stack pointed at `main`.** For any open `claude/` PR whose base branch has already been merged into `main`, merge the latest `main` into its branch (never rebase or force-push), push, and change its base to `main` (`gh api -X PATCH repos/sarthk/uk-dating-app/pulls/<n> -f base=main`).
+   2. Open issues labelled `qa-critical`: fix them before anything else, even before continuing a draft.
+   3. A non-draft PR with failing checks, merge conflicts, or `Reviewer:` / owner comments asking for changes that are not yet addressed: fix it on its branch, push, reply with a `Builder:` comment listing what changed. Then merge that branch into every PR stacked on top of it and push those too.
+   4. A **draft** `claude/` PR is a task in progress: continue it (step 3).
+   5. Open issues labelled `qa`: fix them before starting a new task.
+   6. Otherwise start the next task (step 2), even if earlier PRs are still waiting for review or for the owner to merge, unless five `claude/` PRs are already open, in which case stop and wait for merges.
+   - To fix QA issues: branch `claude/fix-<issue-number>-<slug>` from the latest `main`, fix one issue (or up to three small related ones) with a test that fails before the fix and passes after, run the relevant checks, and open a normal (non-draft) PR into `main` whose body says `Fixes #<n>` for each issue.
+2. Start a task: take the first unchecked, unblocked task in `BACKLOG.md` whose dependencies are merged into `main` or sit in an open `claude/` task PR. Create `claude/<task-id>-<short-slug>` from the branch of the newest open task PR (or from `main` if there is none), push it, and open a **draft** PR at once with that branch as its base (`gh api repos/sarthk/uk-dating-app/pulls -f title=... -f head=<branch> -f base=<base branch> -f body=... -F draft=true`), using the PR template and saying in the body which PR it is stacked on.
 3. Do the next unchecked step of the task on its branch. Read only the files and spec sections the step needs. Write tests for the step, run the relevant lint, typecheck and tests, then commit with the step ID in the message (for example `T03.2: migration tool`), tick the step in `BACKLOG.md` in the same commit, and push immediately.
 4. If that was quick, do one more step the same way. Then stop: never more than two steps per run.
 5. If a step turns out bigger than about 10 minutes of work, split it into smaller steps in `BACKLOG.md`, commit that, do only the first part, and push.
 6. When every step of the task is ticked: run the full lint, typecheck and test suite once, tick the task with the PR link, add any decisions to `DECISIONS.md`, push, fill in the PR template, and mark the PR ready for review (`gh api -X POST repos/sarthk/uk-dating-app/pulls/<n>/ccr/ready_for_review`).
-7. If you cannot finish a step (missing info, blocked by an owner decision, tests cannot pass), mark it `[blocked: reason]` in `BACKLOG.md`, push, add the `needs-owner` label to the PR with a `Builder:` comment saying what is needed, and stop.
+7. If you cannot finish a step (missing info, blocked by an owner decision, tests cannot pass), mark it `[blocked: reason]` in `BACKLOG.md`, push, add the `needs-owner` label to the PR with a `Builder:` comment saying what is needed, and move on to the next unblocked task.
+
+The owner merges approved PRs oldest first: a stacked PR targets the branch below it until that one is merged.
 
 ## How each reviewer run works
 
