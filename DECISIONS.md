@@ -54,6 +54,11 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
 
+## 2026-12-10 — Continuous build and review loop (owner)
+
+- Builder and reviewer hand work to each other without pause until the owner stops them. The builder no longer waits for merges: it starts the next task on top of unmerged ones (stacked PRs), up to five open `claude/` PRs. It keeps the stack pointed at `main` as the owner merges, oldest first.
+- A blocked task no longer stops the builder: it is labelled `needs-owner` and the builder moves on to the next unblocked task.
+
 ## 2026-12-10 — Reviewer as QA tester (owner)
 
 - Besides reviewing each PR, the reviewer audits everything merged into `main` like a manual tester (changes since the last audit, plus a full sweep at least daily) and files problems as `qa` / `qa-critical` issues.
