@@ -10,7 +10,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
   - [x] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
   - [x] T04.2 Encrypt gender, orientation and verification result columns; tests.
-  - [ ] T04.3 Row-level security policies for profiles and preferences; tests that one user cannot read another's private fields.
+  - [ ] T04.3a App role, `app_current_user_id()` and a `withUser` helper; owner-only row-level security on `profile_private` and `verifications`; tests that one user cannot read another's special category data.
+  - [ ] T04.3b Owner-only row-level security and column grants on `users`, `profiles`, `preferences` and `photos` (users cannot set their own status, photo moderation status or AI score); tests.
 
 ## Phase 2 — Getting in
 
