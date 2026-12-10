@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — One session-token module, #15 (Claude)
+
+Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the plan is no `users` row until the date of birth is checked in T06, so a new number needs a sign-up-only token. Removed `SessionTokenService`, its spec and `JWT_SECRET`, and merged the duplicated T05 steps into one list (T05.3a to T05.3d). Suspended members are still stopped by the auth guard checking status, not by the token.
+
 ## 2026-12-10 — Fix for broken `verifyCode` merge, #14 (Claude)
 
 - PRs #10 and #11 both added `OtpService.verifyCode` and both merged, leaving two bodies in one file. Kept one: it returns `VerifyOtpResult` (`{ verified: true; phoneHash }` or `{ verified: false }`) because the sign-in step needs the phone hash, counts the attempt and closes the code on the last attempt in one statement, and compares the stored code hash in constant time. The two OTP e2e suites are now one (`test/otp.e2e-spec.ts`).
