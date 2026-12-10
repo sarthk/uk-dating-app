@@ -1,79 +1,61 @@
 # Backlog
 
-Ordered work list. Claude takes the first unticked item in **Now** that is not already in an open PR (PR titles start with the item ID) and whose dependencies are merged. Sarthak reorders this file whenever priorities change; that is how the direction is steered.
+Work top to bottom. One task per pull request. Tick a task (`[x]`) in the same PR that completes it and add the PR link. Mark `[blocked: reason]` if stuck. The owner may reorder this list at any time; the order here wins.
 
-Each item: ID, title, dependencies, acceptance criteria. Spec references point to `docs/spec.md`.
+## Phase 1 — Foundations
 
-## Now
+- [ ] **T01 Monorepo scaffold.** pnpm workspaces with `apps/mobile` (Expo, TypeScript), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared`. ESLint, Prettier, TypeScript strict, `.env.example`, root scripts `lint`, `typecheck`, `test`. A health-check endpoint and one passing test per package.
+- [ ] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01.
+- [ ] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01.
+- [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
 
-- [ ] **B01 Monorepo scaffold and CI** — deps: none
-  - pnpm workspaces with `apps/mobile` (Expo, TypeScript, Expo Router), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared` (zod + types).
-  - Root scripts: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm dev`.
-  - GitHub Actions workflow running install, lint, typecheck, test on every PR, with a Postgres + PostGIS service container.
-  - `.env.example` with placeholders only; `.gitignore` covers env files.
-  - README "Getting started" updated.
-- [ ] **B02 Database schema and migrations** — deps: B01
-  - Drizzle schema + SQL migrations for the 15 tables in spec §Data model; PostGIS extension; indexes on location and foreign keys.
-  - Column-level encryption helper for special category fields (gender, orientation, verification result), key from env.
-  - Seed script creating 50 fake Leeds users with photos as placeholder URLs (clearly fake data).
-  - Tests: migrations run clean on an empty database; seed runs; encryption round-trips.
-- [ ] **B03 Auth: phone OTP + JWT** — deps: B02
-  - `SmsProvider` interface with a mock that logs the code to the dev console only (never in production mode).
-  - `POST /auth/otp/request`, `POST /auth/otp/verify` issuing access + refresh JWTs; rate limits per phone and per IP.
-  - Phone numbers stored hashed; 18+ date-of-birth check at sign-up rejects under-18s.
-  - Tests for happy path, wrong code, expired code, rate limit, under-18 rejection.
-- [ ] **B04 Verification gate (mock face check)** — deps: B03
-  - `VerificationProvider` interface (start session, receive result webhook) with a mock provider.
-  - Users are `pending` until verified; pending users cannot see or be seen by anyone.
-  - Failed checks create a human-review item for the admin console.
-  - Tests prove an unverified user never appears in any listing endpoint.
-- [ ] **B05 Profiles and photos API** — deps: B04
-  - `GET/PATCH /me`, `POST /photos` (3–6 photos, ordered), prompts (3), relationship goal required, interests, availability.
-  - `StorageProvider` and `ModerationProvider` interfaces with mocks; photos are `pending` until moderation passes; rejected photos never served.
-  - Per-field visibility for gender and orientation.
-- [ ] **B06 Preferences and daily match batch** — deps: B05
-  - `preferences` endpoints (age range, distance, goals, dealbreakers).
-  - Worker builds 6–10 candidates per user per day with a plain-English reason each; excludes blocked, unverified and already-seen users; never uses payment status.
-  - `GET /matches/daily`. Tests for reasons, exclusions and that a paying user gets no ranking advantage.
-- [ ] **B07 Likes, who-liked-you and matches** — deps: B06
-  - `POST /likes` (optional comment on a photo/prompt), daily cap of 15, `GET /likes/incoming` free for everyone, mutual like creates a match with `expires_at` = +7 days.
-- [ ] **B08 Chat over WebSocket** — deps: B07
-  - Messages persisted, paginated history, typing indicator, read receipts; only the two matched users can read a chat; blocks end access immediately.
-- [ ] **B09 7-day match window and reminders** — deps: B08
-  - Jobs send reminders on day 3 and day 6; one extension allowed; matches with a planned date never expire. Notification sending behind a `PushProvider` mock.
-- [ ] **B10 Graceful close** — deps: B08
-  - `POST /matches/{id}/close` sends a kind pre-written message and closes the chat for both; never a silent disappearance.
-- [ ] **B11 Date planner** — deps: B08
-  - Propose a date in 3 calls max: shared availability slots, two venue suggestions (seeded Leeds venues list), invite; accept creates an `.ics` calendar file for both.
-- [ ] **B12 Safety: report, block, share-plan, check-in** — deps: B08
-  - Report (in-app and offline incident), block (instant hide both ways), share-date-plan link for a friend (expiring, no login needed), check-in reminder during a date.
-  - Reports land in a queue with timestamps so the 1-hour target can be measured.
-- [ ] **B13 Scam and abuse shield** — deps: B08
-  - Rules engine flagging messages that ask for money, crypto, gift cards, bank details, or an early move to WhatsApp/Telegram; warning shown to the receiver; nudge to sender before abusive text. Flags stored in `messages.risk_flags`. Weekly false-positive count query.
-- [ ] **B14 Moderation console (admin)** — deps: B12
-  - Staff login (separate from members), queues for reports and failed verifications, actions: dismiss, warn, suspend, ban; every action audited.
-- [ ] **B15 Data export and account deletion** — deps: B05
-  - `GET /me/export` (JSON), `DELETE /me` with 30-day message erasure job; reports retained.
-- [ ] **B16 Mobile app: onboarding to first match** — deps: B07
-  - Screens: welcome, phone sign-in, DOB, face check (mock), profile builder, preferences, daily matches with reasons, who-liked-you. Accessible labels, dynamic type, UK English.
-- [ ] **B17 Mobile app: chat, date planner, safety** — deps: B16, B11, B12
-  - Chat screen with "Plan a date" prompt after 5 messages each, date planner flow, graceful close, report/block, share plan, check-in.
+## Phase 2 — Getting in
 
-## Later (P1 — after the beta core works)
+- [ ] **T05 Phone OTP auth.** `POST /auth/otp` request and verify, JWT sessions, SMS provider interface with mock. Rate limiting. Depends on T03.
+- [ ] **T06 18+ age check.** Date-of-birth gate in onboarding and API; under-18 accounts can never reach other profiles. Age-assurance vendor interface with mock. Depends on T05.
+- [ ] **T07 Face check flow.** `POST /verification/session`, verification vendor interface with mock, user status pending → verified, human review queue for failures, visibility gated on verified status. Depends on T06.
+- [ ] **T08 Mobile onboarding screens.** Phone, code, date of birth, face check (mock camera step), consent screens for special category data. Accessible. Depends on T05–T07.
 
-- [ ] **B20 Events and tickets** — Stripe in test mode behind `PaymentsProvider`; verified members only; post-event 48-hour matching.
-- [ ] **B21 Double-date mode**
-- [ ] **B22 Reliability badge** — reply/close rate over 30 days; never purchasable.
-- [ ] **B23 Plus subscription** — RevenueCat behind `PaymentsProvider` mock; convenience features only.
-- [ ] **B24 Accessibility audit pass** — WCAG 2.2 AA checklist across mobile screens.
+## Phase 3 — Profiles and matching
 
-## Proposed
+- [ ] **T09 Profile API and screens.** Profile CRUD, prompts, relationship goal required, interests, availability, per-field visibility. Depends on T08.
+- [ ] **T10 Photos.** Upload 3–6 photos, storage interface (local mock), moderation interface with mock (including AI-generated score), rejected photos never served. Depends on T09.
+- [ ] **T11 Preferences.** Age range, distance, goals, two dealbreakers. Depends on T09.
+- [ ] **T12 Matching rules (shared package).** Pure functions that build a daily set of 6–10 candidates with a plain-English reason each; respects preferences, blocks, verification, distance; never uses payment status. Thorough unit tests. Depends on T11.
+- [ ] **T13 Daily batch job.** BullMQ job writing `daily_batches`; `GET /matches/daily`; mobile "Today" screen with reason on each card. Depends on T12.
+- [ ] **T14 Likes and who-liked-you.** `POST /likes` with optional comment, daily cap (default 15, config), `GET /likes/incoming` free; mutual like creates a match. Depends on T13.
 
-_(Claude adds proposals here in a backlog-only PR; Sarthak approves by merging.)_
+## Phase 4 — From match to date
 
-## Needs Sarthak
+- [ ] **T15 Matches and 7-day window.** Match states, `expires_at`, one extension, reminders on day 3 and day 6, planned dates never expire. Job + tests. Depends on T14.
+- [ ] **T16 Chat.** WebSocket gateway, messages table, pagination, read receipts, mobile chat screen. Depends on T15.
+- [ ] **T17 Graceful close.** `POST /matches/{id}/close` with polite pre-written messages; receiver sees the message. Depends on T16.
+- [ ] **T18 Plan-a-date.** Prompt after 5 messages each, shared availability, two suggested venues (seeded Leeds venue list), one-tap invite, accept creates `.ics` for both, 3 taps max. Depends on T16.
 
-- [ ] Choose a working name for the app (UK IPO, domain and store checks).
-- [ ] Choose the face-check vendor (Yoti, Onfido or Persona) before real verification is built.
-- [ ] Create Supabase (London) dev project and add secrets to GitHub only when a backlog item asks for it.
-- [ ] Apple Developer and Google Play developer accounts (needed before any store build).
+## Phase 5 — Safety
+
+- [ ] **T19 Block and report.** `POST /blocks`, `POST /reports` (in-app and offline incidents), instant hide for reporter, blocks enforced in every query. Depends on T16.
+- [ ] **T20 Scam and abuse shield.** Rule engine in `packages/shared` flagging money, crypto, gift cards, bank details, moving to WhatsApp/Telegram, plus abusive language nudges; flags stored on messages; receiver warning in UI. Depends on T16.
+- [ ] **T21 Safety centre.** Share date plan with a friend (expiring link), check-in reminder during the date, signposting to UK support services. Depends on T18.
+- [ ] **T22 Moderation console.** Next.js admin: staff login, report queue, verification review queue, photo review, ban/suspend with audit log (`moderation_actions`). Depends on T19, T07.
+
+## Phase 6 — Privacy and quality
+
+- [ ] **T23 Data export and deletion.** `GET /me/export`, `DELETE /me`, 30-day message erasure job, reports retained. Depends on T19.
+- [ ] **T24 Post-date feedback and metrics events.** Two-question feedback; analytics interface with mock emitting the success-metric events in `docs/spec.md` §10. Depends on T18.
+- [ ] **T25 Accessibility and performance pass.** Screen-reader labels audit, dynamic type, cold-start check; fix issues found. Depends on T18.
+- [ ] **T26 End-to-end happy path test.** Two seeded users: sign up, verify, match, chat, plan a date, close. Depends on T18–T21.
+
+## Phase 7 — P1 features (after beta-critical work)
+
+- [ ] **T27 Events and tickets.** Events list, verified-only booking, Stripe test mode behind interface, post-event 48 h matching. Depends on T26.
+- [ ] **T28 Double-date mode.** Depends on T27.
+- [ ] **T29 Reliability badge.** 30-day reply/close rate; never purchasable. Depends on T17.
+- [ ] **T30 Plus subscription.** RevenueCat sandbox behind interface; convenience features only (filters, incognito, rematch). Depends on T26.
+
+## Owner-only tasks (Claude does not do these)
+
+- Choose verification vendor and sign contracts.
+- Apple and Google developer accounts; app store submission.
+- ICO registration, DPIA sign-off, Online Safety Act risk assessments, legal review.
+- Choose the working name.

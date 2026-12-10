@@ -1,58 +1,46 @@
-# CLAUDE.md — rules for every Claude session in this repo
+# CLAUDE.md — rules for every session in this repo
 
-This repo is a UK dating app: verified-only, fair pricing, date-first. The product owner is Sarthak (GitHub: sarthk). Claude builds it in scheduled cloud runs; Sarthak reviews and merges every pull request.
+This repo is built mostly by scheduled Claude Code runs. The owner (Sarthak) reviews and merges pull requests. Read this file, `docs/spec.md`, `BACKLOG.md` and `DECISIONS.md` at the start of every session.
 
-Read these before doing anything:
+## How each scheduled run works
 
-1. `docs/spec.md` — what we are building and why (source of truth).
-2. `BACKLOG.md` — the ordered work list.
-3. `docs/decisions.md` — decisions already made. Do not re-open them without a reason written in the PR.
+1. Read the four files above.
+2. Check open pull requests on branches starting with `claude/`.
+   - If any has failing checks or unresolved review comments from the owner, fix that PR first and stop. Do not start a new task.
+   - If 2 or more `claude/` PRs are open and waiting for review, do not start a new task. Instead, improve tests or docs on an open PR only if clearly useful, then stop.
+3. Otherwise take the first unchecked, unblocked task in `BACKLOG.md` whose dependencies are merged into `main`.
+4. Plan briefly, then implement it on a new branch `claude/<task-id>-<short-slug>` created from the latest `main`.
+5. Write tests for the task's acceptance criteria. Run lint, typecheck and tests. All must pass.
+6. Update `BACKLOG.md` (tick the task, note the PR) and add any decisions to `DECISIONS.md`, in the same branch.
+7. Open a pull request into `main` using the PR template. One task per PR. Keep PRs under about 600 changed lines where possible; split larger tasks and add the remainder to the backlog.
+8. If you cannot finish (missing info, blocked by an owner decision, tests cannot pass), mark the task `[blocked: reason]` in `BACKLOG.md`, open a draft PR or commit the note, and stop.
 
-## Hard rules (never break these)
+## Hard rules
 
-- **Never push to `main`. Never merge, close or approve a pull request.** Work only on branches named `claude/<backlog-id>-<short-slug>`.
-- **One backlog item per pull request.** Keep PRs small enough to review on a phone (aim for under ~600 changed lines excluding lockfiles and generated files). Split an item into parts (`B05a`, `B05b`) if needed.
-- **No real secrets, keys or personal data** anywhere in the repo, tests, logs or PR text. Use `.env.example` with placeholder values only. Never sign up for a service, create an account, or request API keys.
-- **Every external vendor sits behind an interface with a mock implementation** (verification, SMS, payments, photo moderation, storage, push, email). Real vendor adapters are only added when Sarthak asks in a backlog item.
-- **Never log personal data** (phone numbers, messages, location, orientation, photos). Log IDs only.
-- **Special category data** (sexual orientation, gender identity, biometric results) is stored encrypted at column level and is never used in analytics or logs.
-- **Ranking never depends on payment status.** No feature may hide people behind a paywall (see spec, "Fair by default").
-- **Do not add features that are not in the backlog.** If you think something is missing, propose it (see "When the backlog runs out").
-- **Do not contact anyone, open GitHub issues on other repos, or post anywhere outside this repo.**
+- **Never push to `main`.** Never merge your own pull requests. Never force-push to branches you did not create in this run.
+- **Never commit secrets** (API keys, tokens, passwords, `.env` files). Use `.env.example` with placeholder values.
+- **No real vendor accounts or production services.** Every external service sits behind an interface with a mock implementation used in dev and tests. Real vendor adapters may be written but must not be wired to real credentials.
+- **Never log personal data**: names, phone numbers, emails, messages, photos, exact locations, gender, orientation.
+- Treat sexual orientation, gender identity and verification results as special category data: encrypted at rest, row-level security, explicit consent.
+- Follow the design principles in `docs/spec.md` §2. If a task would break one (for example, ranking by payment), stop and mark it blocked.
+- Do not add features that are not in the spec or backlog. Suggest them in `DECISIONS.md` under "Ideas for the owner" instead.
+- Do not upgrade major versions of frameworks unless the task says so.
+- UK English in all user-facing copy.
 
-## Stack (decided — see docs/decisions.md)
+## Stack
 
-- Monorepo with **pnpm workspaces** and **TypeScript** everywhere (strict mode).
-  - `apps/mobile` — React Native with **Expo** (Expo Router).
-  - `apps/api` — **NestJS** REST API + WebSocket gateway.
-  - `apps/admin` — **Next.js** moderation console (staff only).
-  - `packages/shared` — shared types and **zod** schemas used by all apps.
-- Database: **PostgreSQL + PostGIS**, migrations and queries with **Drizzle ORM**. Hosted on Supabase (London region) later; locally and in CI, plain Postgres + PostGIS.
-- Tests: **Vitest** for packages and API unit tests; API integration tests against Postgres + PostGIS (GitHub Actions service container). Mobile: **Jest + React Native Testing Library**.
-- Lint/format: ESLint + Prettier. CI: GitHub Actions running install, lint, typecheck and tests on every PR.
+- pnpm workspaces monorepo, Node LTS, TypeScript strict mode everywhere.
+- `apps/mobile`: React Native + Expo (managed workflow), Expo Router, React Query.
+- `apps/api`: NestJS, REST + WebSocket gateway, Zod or class-validator for input validation.
+- `apps/admin`: Next.js moderation console.
+- `packages/shared`: shared types, validation schemas, pure matching and safety-rule logic.
+- Database: Postgres + PostGIS. Migrations in `apps/api/migrations` (or Supabase migrations), seed data with fake Leeds users only.
+- Jobs: BullMQ on Redis.
+- Tests: Vitest or Jest for unit, Supertest for API, React Native Testing Library for mobile. CI on GitHub Actions runs lint, typecheck and tests on every PR.
 
-## How to work each run
+## Coding conventions
 
-1. Pull the latest `main`. Install dependencies.
-2. Check open PRs from `claude/` branches first (see the scheduled-run prompt for the exact routine): fix failing checks and answer Sarthak's review comments before starting new work.
-3. Pick the next item from `BACKLOG.md` (top of "Now", not already in an open PR, dependencies merged).
-4. Plan briefly in the PR description, then implement with tests that cover the item's acceptance criteria.
-5. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` (once B01 exists). Do not open a PR with failing checks unless the PR description explains exactly why.
-6. In the same PR: tick the item in `BACKLOG.md` (`- [x]` plus `(PR #n)` once known), and add any decision you made to `docs/decisions.md` (date, decision, reason).
-7. Open the PR with: what it does, how it was tested, screenshots or sample API output if useful, and a **"Needs Sarthak"** section listing anything he must decide or do (or "Nothing").
-
-## When you are blocked
-
-If an item needs a decision, credentials, a paid account or anything only Sarthak can do: do not guess. Add it under "Needs Sarthak" in `BACKLOG.md` (in your next PR) or in the PR description, skip to the next independent item, and say so in the run summary.
-
-## When the backlog runs out
-
-Open one PR titled `Backlog: proposed next items` that only edits `BACKLOG.md`, adding up to 5 new items under "Proposed" with a one-line reason each, drawn from `docs/spec.md` (P1 features, compliance tasks, accessibility, performance, test gaps). Sarthak approves by merging.
-
-## Code style
-
-- Small modules that map to spec features: `auth`, `profiles`, `verification`, `matching`, `likes`, `matches`, `chat`, `dates`, `safety`, `events`, `admin`.
-- Validate every API input with zod schemas from `packages/shared`.
-- Every endpoint checks auth and blocks (a blocked user must never appear to the blocker anywhere).
-- Accessibility on mobile: every touchable has an accessibility label; support dynamic type.
-- UK English in all user-facing text. Plain, kind wording; no dark patterns or countdown pressure.
+- Small, pure functions for business rules (matching, expiry, scam rules) in `packages/shared`, fully unit tested.
+- Every API endpoint validates input and checks blocks and visibility.
+- Accessibility labels on every interactive mobile component.
+- Prefer clear names over comments; add a short comment only where a rule comes from the spec or a legal requirement.
