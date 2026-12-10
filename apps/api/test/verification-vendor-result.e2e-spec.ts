@@ -129,4 +129,34 @@ describe.skipIf(!adminUrl)('POST /verification/result against a real database', 
     await post({ reference: checkId, outcome: 'passed' }, secretText).expect(204);
     expect(await statusOf(userId)).toBe('pending');
   });
+  it('ignores a result for a session far past its lifetime and leaves the member and review queue unchanged', async () => {
+    const { userId, checkId } = await pendingCheck();
+    await testDb.client.query(
+      "UPDATE verifications SET created_at = now() - interval '3 days' WHERE id = $1",
+      [checkId],
+    );
+    await post({ reference: checkId, outcome: 'passed' }, secretText).expect(204);
+    await post({ reference: checkId, outcome: 'failed' }, secretText).expect(204);
+    expect(await statusOf(userId)).toBe('pending');
+    const stored = await testDb.client.query(
+      'SELECT result_encrypted FROM verifications WHERE id = $1',
+      [checkId],
+    );
+    expect((stored.rows[0] as { result_encrypted: unknown }).result_encrypted).toBeNull();
+    const reviews = await testDb.client.query(
+      'SELECT 1 FROM verification_reviews WHERE user_id = $1',
+      [userId],
+    );
+    expect(reviews.rows).toHaveLength(0);
+  });
+
+  it('still accepts a slightly late result inside the grace period', async () => {
+    const { userId, checkId } = await pendingCheck();
+    await testDb.client.query(
+      "UPDATE verifications SET created_at = now() - interval '20 minutes' WHERE id = $1",
+      [checkId],
+    );
+    await post({ reference: checkId, outcome: 'passed' }, secretText).expect(204);
+    expect(await statusOf(userId)).toBe('verified');
+  });
 });
