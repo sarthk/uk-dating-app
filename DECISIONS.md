@@ -78,6 +78,11 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - All vendors behind interfaces with mocks until the owner signs contracts.
 - Launch city: Leeds. Working name not chosen yet.
 
+## 2026-12-10 — OTP request limits (T05.4)
+
+- Codes per phone number: at most 3 per 10 minutes and at most 10 per 24 hours (fixed windows, counted in `otp_request_limits`). The daily figure was the builder's choice after review; it caps texting a victim's phone at 10 a day and code guessing at 50 tries a day, and a genuine member rarely needs more. The owner can change `OTP_DAILY_REQUEST_LIMIT`.
+- Per-address limiter counts IPv6 clients by /64 prefix; IPv4 (and IPv4-mapped IPv6) by full address.
+
 ## Ideas for the owner
 
 Claude adds ideas here instead of building unrequested features.

@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
 import {
+  OTP_DAILY_REQUEST_LIMIT,
+  OTP_DAILY_WINDOW_SECONDS,
   OTP_MAX_ATTEMPTS,
   OTP_REQUEST_LIMIT,
   OTP_REQUEST_WINDOW_SECONDS,
@@ -180,6 +182,55 @@ describe.skipIf(!adminUrl)('OtpService.requestCode', () => {
       await expect(
         limited(OTP_REQUEST_WINDOW_SECONDS - 1).requestCode(PHONE),
       ).rejects.toBeInstanceOf(OtpRateLimitedError);
+    });
+
+    it('holds a daily cap even after many 10-minute windows have passed', async () => {
+      let sent = 0;
+      let refusedAt: number | undefined;
+      for (let windowIndex = 0; windowIndex < 6 && refusedAt === undefined; windowIndex += 1) {
+        const inWindow = limited(windowIndex * OTP_REQUEST_WINDOW_SECONDS);
+        for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+          try {
+            await inWindow.requestCode(PHONE);
+            sent += 1;
+          } catch (error) {
+            expect(error).toBeInstanceOf(OtpRateLimitedError);
+            refusedAt = windowIndex;
+            break;
+          }
+        }
+      }
+
+      expect(sent).toBe(OTP_DAILY_REQUEST_LIMIT);
+      expect(refusedAt).toBe(3);
+      expect(sms.sent).toHaveLength(OTP_DAILY_REQUEST_LIMIT);
+
+      // A fresh 10-minute window an hour on is still refused, and says to wait for the day window.
+      const error = await limited(3600)
+        .requestCode(PHONE)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(OtpRateLimitedError);
+      expect((error as OtpRateLimitedError).retryAfterSeconds).toBe(
+        OTP_DAILY_WINDOW_SECONDS - 3600,
+      );
+      expect(sms.sent).toHaveLength(OTP_DAILY_REQUEST_LIMIT);
+    });
+
+    it('does not count refused requests against the daily cap, and resets after 24 hours', async () => {
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await service.requestCode(PHONE);
+      }
+      for (let count = 0; count < 5; count += 1) {
+        await expect(service.requestCode(PHONE)).rejects.toBeInstanceOf(OtpRateLimitedError);
+      }
+      const { rows } = await testDb.client.query('SELECT day_requests FROM otp_request_limits');
+      expect(rows[0]?.day_requests).toBe(OTP_REQUEST_LIMIT);
+
+      const nextDay = limited(OTP_DAILY_WINDOW_SECONDS);
+      for (let count = 0; count < OTP_REQUEST_LIMIT; count += 1) {
+        await nextDay.requestCode(PHONE);
+      }
+      await expect(nextDay.requestCode(PHONE)).rejects.toBeInstanceOf(OtpRateLimitedError);
     });
 
     it('counts each number separately', async () => {

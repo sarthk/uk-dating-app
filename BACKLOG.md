@@ -26,6 +26,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.3d Auth guard and `@CurrentUser()` decorator that reject missing, bad, expired and suspended-user tokens, and sign-up-only tokens on member routes; tests.
   - [x] T05.4a Per-number limit on code requests (at most 3 per 10 minutes, counted from `otp_challenges`, so it holds across API instances); `POST /auth/otp` answers 429 with the same body for known and unknown numbers; tests.
   - [x] T05.4b Per-client-address limiter on `POST /auth/otp` and `POST /auth/verify` (fixed window, config via env, 429 with `Retry-After`); abuse-case tests (code guessing across resends, enumeration, flooding one number).
+  - [x] T05.4c Review fixes: daily cap of 10 codes per number in the same atomic upsert (new migration, e2e test across several 10-minute windows); per-address limiter keys IPv6 clients by /64 prefix, with unit tests.
 - [ ] **T06 18+ age check.** Depends on T05.
   - [ ] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
   - [ ] T06.2 API gate: under-18 accounts never reach other profiles; age-assurance interface and mock.

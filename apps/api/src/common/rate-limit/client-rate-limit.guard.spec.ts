@@ -6,7 +6,7 @@ import { AuthController } from '../../auth/auth.controller.js';
 import { MemberLookup } from '../../auth/member-lookup.js';
 import { OtpService } from '../../auth/otp.service.js';
 import { SessionTokens } from '../../auth/session-tokens.js';
-import { CLIENT_RATE_LIMITER, ClientRateLimitGuard } from './client-rate-limit.guard.js';
+import { CLIENT_RATE_LIMITER, ClientRateLimitGuard, clientKey } from './client-rate-limit.guard.js';
 import { FixedWindowLimiter } from './fixed-window-limiter.js';
 
 describe('ClientRateLimitGuard on the sign-in routes', () => {
@@ -92,5 +92,30 @@ describe('ClientRateLimitGuard on the sign-in routes', () => {
     }
 
     await otp().set('X-Forwarded-For', '203.0.113.99').expect(429);
+  });
+});
+
+describe('clientKey', () => {
+  it('keeps IPv4 and IPv4-mapped addresses whole', () => {
+    expect(clientKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(clientKey('::ffff:203.0.113.7')).toBe('::ffff:203.0.113.7');
+  });
+
+  it('counts every address in one IPv6 /64 as the same client', () => {
+    const key = clientKey('2001:db8:abcd:12::1');
+    expect(clientKey('2001:db8:abcd:12:ffff:ffff:ffff:ffff')).toBe(key);
+    expect(clientKey('2001:0db8:abcd:0012:0:0:0:5')).toBe(key);
+    expect(clientKey('2001:DB8:ABCD:12::9%eth0')).toBe(key);
+  });
+
+  it('keeps different /64 prefixes apart', () => {
+    expect(clientKey('2001:db8:abcd:12::1')).not.toBe(clientKey('2001:db8:abcd:13::1'));
+    expect(clientKey('2001:db8:abcd:12::1')).not.toBe(clientKey('2001:db8:abce:12::1'));
+  });
+
+  it('handles short forms and a missing address', () => {
+    expect(clientKey('::1')).toBe('0:0:0:0::/64');
+    expect(clientKey('::')).toBe('0:0:0:0::/64');
+    expect(clientKey(undefined)).toBe('unknown');
   });
 });
