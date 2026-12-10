@@ -22,6 +22,21 @@ jobs:
     name: Lint, typecheck and test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Throwaway database for the migration tests; the password only exists inside this job.
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ukdating
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d ukdating"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -49,3 +64,5 @@ jobs:
 
       - name: Test
         run: pnpm test
+        env:
+          DATABASE_URL: postgres://app:ci-only@localhost:5432/ukdating

@@ -34,3 +34,17 @@ pnpm test
 | Admin (Next.js) | `apps/admin`      | `pnpm --filter @uk-dating-app/admin dev` → `GET /api/health` |
 | Mobile (Expo)   | `apps/mobile`     | `pnpm --filter @uk-dating-app/mobile start`                  |
 | Shared logic    | `packages/shared` | `pnpm --filter @uk-dating-app/shared dev` (rebuild on save)  |
+
+## Local database
+
+Postgres + PostGIS runs in Docker (`docker-compose.yml`, bound to localhost). Migrations are plain SQL in `apps/api/migrations`.
+
+```sh
+pnpm --filter @uk-dating-app/api db:up        # start the database
+export DATABASE_URL=postgres://app:local-dev-only@localhost:5432/ukdating
+pnpm --filter @uk-dating-app/api db:migrate   # apply migrations
+pnpm --filter @uk-dating-app/api db:seed      # 50 fake Leeds users (development only)
+pnpm --filter @uk-dating-app/api db:rollback  # undo the latest migration
+```
+
+The database tests run when `DATABASE_URL` is set (CI sets it) and are skipped otherwise.

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — T03 local database (Claude)
+
+- **Migrations are plain SQL** run by `node-pg-migrate` (`apps/api/migrations`, `-- Up Migration` / `-- Down Migration`). No ORM yet; the API will use `pg` directly. Supabase CLI config skipped: Docker Compose is simpler and works the same in CI.
+- **Local and CI database** is `postgis/postgis:16-3.5`. The Compose password is a throwaway for the local container, bound to `127.0.0.1`. CI gets the same image as a service container and sets `DATABASE_URL`, so the database tests always run there (they skip locally without it).
+- **Special category columns are `bytea`** (`gender_encrypted`, `orientation_encrypted`, `result_encrypted`) and stay NULL until T04 adds encryption and row-level security. The seed deliberately leaves gender and orientation empty rather than storing plaintext.
+- **Location rounding is enforced in the database** (two decimal places, about 1 km) as well as in `roundCoordinate` in `packages/shared`.
+- **Column choices not fixed by the spec:** `photos.order` is `position` (reserved word, 1 to 6, so at most six photos); `verifications` can hold several attempts per user; `dealbreakers` is a text array limited to two. Relationship goal is free text for now with placeholder seed values (`long-term`, `short-term`, `friendship-first`, `not-sure`); **owner: the real list of goals is a product decision for T09.**
+- **Seed data** is deterministic, uses Ofcom's reserved drama phone range, and refuses to run when `NODE_ENV=production`.
+
 ## 2026-12-10 — T02 CI (Claude)
 
 - One GitHub Actions job (`.github/workflows/ci.yml`) on every pull request, on pushes to `main` and on manual dispatch: frozen-lockfile install, then `format:check`, `lint`, `typecheck`, `test`. A single job keeps Actions minutes and setup time low; split it only if it gets slow.
