@@ -4,7 +4,7 @@ Work top to bottom. One task per pull request. Tick a task (`[x]`) in the same P
 
 ## Phase 1 — Foundations
 
-- [ ] **T01 Monorepo scaffold.** pnpm workspaces with `apps/mobile` (Expo, TypeScript), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared`. ESLint, Prettier, TypeScript strict, `.env.example`, root scripts `lint`, `typecheck`, `test`. A health-check endpoint and one passing test per package.
+- [x] **T01 Monorepo scaffold.** pnpm workspaces with `apps/mobile` (Expo, TypeScript), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared`. ESLint, Prettier, TypeScript strict, `.env.example`, root scripts `lint`, `typecheck`, `test`. A health-check endpoint and one passing test per package. PR: https://github.com/sarthk/uk-dating-app/pull/2
 - [ ] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01.
 - [ ] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01.
 - [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.

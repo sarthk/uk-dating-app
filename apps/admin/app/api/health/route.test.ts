@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { GET } from './route';
+
+describe('GET /api/health', () => {
+  it('returns 200 with an ok status for the admin service', async () => {
+    const response = GET();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'ok', service: 'admin' });
+  });
+});

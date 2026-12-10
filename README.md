@@ -11,6 +11,26 @@ A verified, fair, date-first dating app for the UK, launching in Leeds.
 
 Two scheduled Claude Code tasks run every 6 hours, three hours apart:
 
+To steer the work, edit `BACKLOG.md` (reorder, add or remove tasks) or comment on a pull request.
+
+## Getting started
+
+Requires Node 22 (see `.nvmrc`) and pnpm 10 (`corepack enable` picks the pinned version).
+
+```sh
+pnpm install          # also builds packages/shared
+cp .env.example .env  # placeholders only; every vendor is mocked
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+| Package         | Path              | Run locally                                                  |
+| --------------- | ----------------- | ------------------------------------------------------------ |
+| API (NestJS)    | `apps/api`        | `pnpm --filter @uk-dating-app/api start:dev` → `GET /health` |
+| Admin (Next.js) | `apps/admin`      | `pnpm --filter @uk-dating-app/admin dev` → `GET /api/health` |
+| Mobile (Expo)   | `apps/mobile`     | `pnpm --filter @uk-dating-app/mobile start`                  |
+| Shared logic    | `packages/shared` | `pnpm --filter @uk-dating-app/shared dev` (rebuild on save)  |
 - **Builder** picks the next task from `BACKLOG.md`, builds it with tests on a `claude/...` branch and opens a pull request, or fixes the open one.
 - **Reviewer** runs the checks, reviews the diff against the spec and rules, and either asks the builder for changes or comments `Reviewer: approved`. Risky changes get the `needs-owner` label instead.
 

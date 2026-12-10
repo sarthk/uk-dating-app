@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "UK Dating App",
+    "slug": "uk-dating-app",
+    "scheme": "ukdatingapp",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
