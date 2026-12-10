@@ -19,7 +19,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.1 SMS provider interface and mock.
   - [x] T05.2a UK mobile number normalisation to E.164 as a pure function in `packages/shared`, with tests.
   - [x] T05.2b `otp_challenges` table and an OTP service: keyed phone hash, 6-digit code, hashed code and expiry stored, code sent through the SMS provider; tests.
-  - [ ] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
+  - [x] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
   - [ ] T05.3 Verify code, issue JWT session, auth guard.
   - [ ] T05.4 Rate limiting and abuse-case tests.
 - [ ] **T06 18+ age check.** Depends on T05.
