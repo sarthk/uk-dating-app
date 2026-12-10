@@ -7,10 +7,11 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [x] **T01 Monorepo scaffold.** pnpm workspaces with `apps/mobile` (Expo, TypeScript), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared`. ESLint, Prettier, TypeScript strict, `.env.example`, root scripts `lint`, `typecheck`, `test`. A health-check endpoint and one passing test per package. PR: https://github.com/sarthk/uk-dating-app/pull/2
 - [x] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/3
 - [x] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/4
-- [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
+- [x] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03. PRs: https://github.com/sarthk/uk-dating-app/pull/6, https://github.com/sarthk/uk-dating-app/pull/7
   - [x] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
   - [x] T04.2 Encrypt gender, orientation and verification result columns; tests.
-  - [ ] T04.3 Row-level security policies for profiles and preferences; tests that one user cannot read another's private fields.
+  - [x] T04.3a App role, `app_current_user_id()` and a `withUser` helper; owner-only row-level security on `profile_private` and `verifications`; tests that one user cannot read another's special category data.
+  - [x] T04.3b Owner-only row-level security and column grants on `users`, `profiles`, `preferences` and `photos` (users cannot set their own status, photo moderation status or AI score); tests.
 
 ## Phase 2 — Getting in
 

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — T04 encryption and row-level security (Claude)
+
+- **Encryption.** Gender, orientation and verification result are encrypted with AES-256-GCM before they reach the database (`src/crypto/field-encryption.ts`, written and read only through `src/database/special-category.ts`). Each value is bound to its row and column, so ciphertext copied to another member's row fails to decrypt. A version byte allows key rotation, and keys come from a `FieldKeyProvider` so a KMS can replace the env var later.
+- **Dev key.** `.env.example` holds a public, local-development-only `FIELD_ENCRYPTION_KEY` (as the backlog asked). The API refuses it when `NODE_ENV=production`; real environments generate their own with `openssl rand -base64 32`.
+- **`profile_private` table.** Gender and orientation moved out of `profiles` into their own table because row-level security works on rows, not columns. Later tasks can now let verified members see each other's profile rows without any risk of exposing special category data. This differs from the spec §8 table, which lists them under `profiles`; the data and meaning are unchanged.
+- **How RLS is used.** User-scoped queries run through `withUser(pool, userId, work)`: a transaction that does `SET LOCAL ROLE app_user` and sets the member's id, so nothing leaks between users of a pooled connection. Policies are owner-only on `users`, `profiles`, `profile_private`, `preferences`, `photos` and `verifications`. With no member set, no rows match. **Every endpoint that acts for a member must use `withUser`.**
+- **Trusted server code bypasses RLS.** Migrations, the seed and system jobs (for example writing a verification result) use the connection role, which is not subject to the policies, so they keep working. Because of that, row-level security here is a second line of defence behind the API's own checks, not a replacement.
+- **Column grants.** Members cannot set their own `users.status`, `dob` or `phone_hash`, cannot write verification results (so nobody can verify themselves), cannot set a photo's `moderation_status` or `ai_generated_score`, and cannot change a photo's `url` after adding it (otherwise an approved photo could be swapped for an unmoderated one).
+- **Other members see nothing yet.** Other people's profiles and photos are invisible by default. T07 (verified-only visibility) and T19 (blocks) add the policies that open them up.
+- **The `app_user` role is cluster-wide.** The migration creates it if missing (needs CREATEROLE) and the down migration leaves it in place. Database tests therefore run one file at a time.
+- **Still to do for UK GDPR:** explicit consent for each special category field is collected in T08 (consent screens); nothing is stored until that exists.
+
 ## 2026-12-10 — T03 local database (Claude)
 
 - **Migrations are plain SQL** run by `node-pg-migrate` (`apps/api/migrations`, `-- Up Migration` / `-- Down Migration`). No ORM yet; the API will use `pg` directly. Supabase CLI config skipped: Docker Compose is simpler and works the same in CI.
@@ -50,3 +62,5 @@ Newest first. Each entry: date, decision, reason, who decided (owner or Claude).
 ## Ideas for the owner
 
 Claude adds ideas here instead of building unrequested features.
+
+- **Defence in depth for row-level security (T04):** in hosted environments, connect the API as a non-superuser, non-owner role with `FORCE ROW LEVEL SECURITY` on the member tables, and give system jobs a separate role with its own policies. That way a missed `withUser` fails closed instead of bypassing the policies. Needs a decision about roles in the hosting set-up.

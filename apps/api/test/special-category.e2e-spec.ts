@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { EnvFieldKeyProvider, FieldDecryptionError } from '../src/crypto/field-encryption.js';
 import { runMigrations } from '../src/database/migrate.js';
 import {
@@ -128,7 +129,7 @@ describe.skipIf(!adminUrl)('special category data', () => {
     );
   });
 
-  it('moves ciphertext between tables when the latest migration is rolled back and reapplied', async () => {
+  it('moves ciphertext between tables when the migration is rolled back and reapplied', async () => {
     const userId = await insertUser(testDb.client, 'special-g');
     await savePrivateProfile(testDb.client, provider, userId, {
       gender: 'woman',
@@ -139,7 +140,10 @@ describe.skipIf(!adminUrl)('special category data', () => {
       [userId],
     );
 
-    await runMigrations(testDb.url, 'down');
+    // Undo this migration and every later one, so the test keeps working as migrations are added.
+    const migrations = readdirSync(new URL('../migrations', import.meta.url)).sort();
+    const firstToUndo = migrations.indexOf('1796886000000_profile-private.sql');
+    await runMigrations(testDb.url, 'down', migrations.length - firstToUndo);
     const { rows: rolledBack } = await testDb.client.query(
       'SELECT gender_encrypted IS NOT NULL AS has_gender FROM profiles WHERE user_id = $1',
       [userId],
