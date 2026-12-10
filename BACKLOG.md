@@ -28,7 +28,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.4b Per-client-address limiter on `POST /auth/otp` and `POST /auth/verify` (fixed window, config via env, 429 with `Retry-After`); abuse-case tests (code guessing across resends, enumeration, flooding one number).
   - [x] T05.4c Review fixes: daily cap of 10 codes per number in the same atomic upsert (new migration, e2e test across several 10-minute windows); per-address limiter keys IPv6 clients by /64 prefix, with unit tests.
 - [ ] **T06 18+ age check.** Depends on T05.
-  - [ ] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
+  - [x] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
   - [ ] T06.2 API gate: under-18 accounts never reach other profiles; age-assurance interface and mock.
 - [ ] **T07 Face check flow.** Depends on T06.
   - [ ] T07.1 Verification vendor interface and mock; `POST /verification/session`.
