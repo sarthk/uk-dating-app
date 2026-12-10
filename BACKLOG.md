@@ -32,11 +32,11 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T06.2a Age-assurance interface and mock (outcome: adult, under age or unconfirmed; mock derives it from the declared date of birth); production refuses to start without a real provider.
   - [x] T06.2b `POST /auth/signup`: sign-up-only token plus date of birth; under-18 or unconfirmed is refused and nothing is stored (no `users` row, date of birth never logged); an adult gets a `users` row and a member token; tests.
   - [x] T06.2c Adult gate: member routes re-check the stored date of birth and refuse anyone under 18, so no under-18 account can reach other profiles; tests.
-- [ ] **T07 Face check flow.** Depends on T06.
+- [x] **T07 Face check flow.** Depends on T06. PR: https://github.com/sarthk/uk-dating-app/pull/26
   - [x] T07.1 Verification vendor interface and mock; `POST /verification/session`.
   - [x] T07.2a Result recording: `verification_reviews` queue table (no member access); `VerificationService.recordResult` stores the encrypted result once, a pass makes a pending member verified, a fail queues a review, all in one statement; tests.
   - [x] T07.2b Vendor result endpoint: the vendor's result is delivered to the API, checked with a shared secret (mock provider), and passed to `recordResult`; tests.
-  - [ ] T07.3 Visibility gate: only verified users appear in any profile query; tests.
+  - [x] T07.3 Visibility gate: only verified users appear in any profile query; tests.
 - [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
   - [ ] T08.1 Navigation skeleton, phone number and code screens against the API.
   - [ ] T08.2 Date-of-birth screen and consent screens for special category data.
