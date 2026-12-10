@@ -2,11 +2,12 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
-## 2026-12-10 — Hands-off merging (owner)
+## 2026-12-10 — Reviewer task and low usage (owner)
 
-- Owner wants minimal involvement. A separate scheduled reviewer task reviews and squash-merges builder PRs that pass checks and review.
+- Owner wants minimal involvement and low Claude usage. A separate scheduled reviewer task reviews builder PRs and marks them approved or requests changes; the builder fixes requested changes; the owner only merges approved PRs (Claude does not merge).
+- Both tasks run every 6 hours, 3 hours apart, and stop at once when there is nothing to do.
 - Risky PRs (rule changes, weakened tests/CI, real credentials or vendors, product decisions) are labelled `needs-owner` and wait for the owner.
-- Acceptable pre-launch because `main` is not deployed to real users. Before the Leeds beta, the owner-only tasks (security test, legal review) still apply.
+- Before the Leeds beta, the owner-only tasks (security test, legal review) still apply.
 
 ## 2026-12-10 — Project set-up (owner)
 
