@@ -12,6 +12,7 @@ import {
   type AgeAssuranceProvider,
 } from './age-assurance/age-assurance-provider.js';
 import { AuthController } from './auth.controller.js';
+import { AuthRecordRetention, AuthRecordRetentionScheduler } from './auth-record-retention.js';
 import { readAuthRateLimitConfig } from './auth-rate-limit-config.js';
 import { AuthHasher } from './auth-hasher.js';
 import { MemberAuthGuard } from './member-auth.guard.js';
@@ -44,6 +45,17 @@ import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-pro
         new SignupService(database.pool, ageAssurance, readUnder18LockoutDays(process.env)),
     },
     SignupAuthGuard,
+    {
+      provide: AuthRecordRetention,
+      inject: [DatabaseService],
+      useFactory: (database: DatabaseService) => new AuthRecordRetention(database.pool),
+    },
+    {
+      provide: AuthRecordRetentionScheduler,
+      inject: [AuthRecordRetention],
+      useFactory: (retention: AuthRecordRetention) =>
+        new AuthRecordRetentionScheduler(retention, process.env.NODE_ENV !== 'test'),
+    },
     {
       provide: OtpService,
       inject: [DatabaseService, AuthHasher, SMS_PROVIDER],
