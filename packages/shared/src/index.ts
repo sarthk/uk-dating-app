@@ -4,10 +4,12 @@ export { roundCoordinate } from './location.js';
 export { MINIMUM_AGE, checkAge, isAdult } from './age.js';
 export type { AgeCheck } from './age.js';
 export { normaliseUkMobileNumber } from './phone.js';
-export { requestOtpBodySchema, verifyOtpBodySchema } from './auth.js';
+export { requestOtpBodySchema, signupBodySchema, verifyOtpBodySchema } from './auth.js';
 export type {
   RequestOtpBody,
   RequestOtpResponse,
+  SignupBody,
+  SignupResponse,
   VerifyOtpBody,
   VerifyOtpResponse,
 } from './auth.js';

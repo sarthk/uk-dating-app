@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestOtpBodySchema, verifyOtpBodySchema } from './auth.js';
+import { requestOtpBodySchema, signupBodySchema, verifyOtpBodySchema } from './auth.js';
 
 describe('requestOtpBodySchema', () => {
   it('normalises a UK mobile number to E.164', () => {
@@ -55,5 +55,33 @@ describe('verifyOtpBodySchema', () => {
     expect(
       verifyOtpBodySchema.safeParse({ phone: '07700 900123', code: '123456', userId: 'x' }).success,
     ).toBe(false);
+  });
+});
+
+describe('signupBodySchema', () => {
+  it('accepts a real past date and nothing else in the body', () => {
+    expect(signupBodySchema.safeParse({ dateOfBirth: '1990-04-12' }).success).toBe(true);
+    expect(signupBodySchema.safeParse({ dateOfBirth: '1990-04-12', extra: 1 }).success).toBe(false);
+  });
+
+  it('rejects dates that do not exist, future dates and other formats', () => {
+    for (const dateOfBirth of ['2000-02-30', '2999-01-01', '12/04/1990', '', '1899-01-01']) {
+      expect(signupBodySchema.safeParse({ dateOfBirth }).success).toBe(false);
+    }
+    expect(signupBodySchema.safeParse({ dateOfBirth: 19900412 }).success).toBe(false);
+    expect(signupBodySchema.safeParse({}).success).toBe(false);
+  });
+
+  it('leaves the under-18 decision to the age check, so a child gets a clear refusal', () => {
+    const young = new Date();
+    young.setUTCFullYear(young.getUTCFullYear() - 10);
+    expect(
+      signupBodySchema.safeParse({ dateOfBirth: young.toISOString().slice(0, 10) }).success,
+    ).toBe(true);
+  });
+
+  it('never repeats the date in its error message', () => {
+    const result = signupBodySchema.safeParse({ dateOfBirth: '2000-02-30' });
+    expect(JSON.stringify(result)).not.toContain('2000-02-30');
   });
 });

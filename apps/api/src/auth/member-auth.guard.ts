@@ -6,6 +6,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { bearerToken } from './bearer-token.js';
 import type { MemberRequest } from './current-user.js';
 import { MemberLookup } from './member-lookup.js';
 import { SessionTokens } from './session-tokens.js';
@@ -43,10 +44,4 @@ export class MemberAuthGuard implements CanActivate {
     request.member = { userId: claims.userId };
     return true;
   }
-}
-
-function bearerToken(header: string | string[] | undefined): string | null {
-  if (typeof header !== 'string') return null;
-  const match = /^Bearer ([^\s]+)$/.exec(header);
-  return match?.[1] ?? null;
 }

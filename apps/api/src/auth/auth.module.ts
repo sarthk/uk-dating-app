@@ -6,6 +6,11 @@ import {
   ClientRateLimitGuard,
 } from '../common/rate-limit/client-rate-limit.guard.js';
 import { FixedWindowLimiter } from '../common/rate-limit/fixed-window-limiter.js';
+import {
+  AGE_ASSURANCE_PROVIDER,
+  createAgeAssuranceProvider,
+  type AgeAssuranceProvider,
+} from './age-assurance/age-assurance-provider.js';
 import { AuthController } from './auth.controller.js';
 import { readAuthRateLimitConfig } from './auth-rate-limit-config.js';
 import { AuthHasher } from './auth-hasher.js';
@@ -13,6 +18,8 @@ import { MemberAuthGuard } from './member-auth.guard.js';
 import { MemberLookup } from './member-lookup.js';
 import { OtpService } from './otp.service.js';
 import { SessionTokens } from './session-tokens.js';
+import { SignupAuthGuard } from './signup-auth.guard.js';
+import { SignupService } from './signup.service.js';
 import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-provider.js';
 
 @Module({
@@ -25,6 +32,17 @@ import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-pro
       useFactory: () => new SessionTokens(process.env.SESSION_JWT_KEY),
     },
     { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(process.env.NODE_ENV) },
+    {
+      provide: AGE_ASSURANCE_PROVIDER,
+      useFactory: () => createAgeAssuranceProvider(process.env.NODE_ENV),
+    },
+    {
+      provide: SignupService,
+      inject: [DatabaseService, AGE_ASSURANCE_PROVIDER],
+      useFactory: (database: DatabaseService, ageAssurance: AgeAssuranceProvider) =>
+        new SignupService(database.pool, ageAssurance),
+    },
+    SignupAuthGuard,
     {
       provide: OtpService,
       inject: [DatabaseService, AuthHasher, SMS_PROVIDER],
