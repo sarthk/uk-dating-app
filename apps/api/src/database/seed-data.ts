@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import type { AuthHasher } from '../auth/auth-hasher.js';
 import { roundCoordinate } from '@uk-dating-app/shared';
 
 // Fake data only. Phone numbers are in Ofcom's reserved drama range (07700 900xxx).
@@ -93,7 +93,7 @@ export interface SeedUser {
     goals: string[];
     dealbreakers: string[];
   };
-  verification: { method: 'mock'; vendorRef: string; checkedAt: string } | null;
+  verification: { method: 'mock'; vendorRef: string; result: 'passed'; checkedAt: string } | null;
 }
 
 // Small deterministic generator so the seed is identical on every run.
@@ -111,7 +111,9 @@ function pick<T>(items: readonly T[], random: () => number): T {
   return items[Math.floor(random() * items.length)] as T;
 }
 
-export function buildSeedUsers(count = 50): SeedUser[] {
+// Phone hashes come from the same AuthHasher the sign-in flow uses, so seeded numbers
+// (+447700900001 and so on) sign in as these existing members.
+export function buildSeedUsers(hasher: AuthHasher, count = 50): SeedUser[] {
   const random = mulberry32(2026);
 
   return Array.from({ length: count }, (_, index) => {
@@ -123,9 +125,7 @@ export function buildSeedUsers(count = 50): SeedUser[] {
 
     return {
       id: `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
-      phoneHash: createHash('sha256')
-        .update(`+447700900${String(number).padStart(3, '0')}`)
-        .digest('hex'),
+      phoneHash: hasher.phoneHash(`+447700900${String(number).padStart(3, '0')}`),
       dob: `${REFERENCE_DATE.getUTCFullYear() - age}-${String(1 + Math.floor(random() * 12)).padStart(2, '0')}-15`,
       status: verified ? 'verified' : 'pending',
       displayName: FIRST_NAMES[index % FIRST_NAMES.length] as string,
@@ -153,6 +153,7 @@ export function buildSeedUsers(count = 50): SeedUser[] {
         ? {
             method: 'mock',
             vendorRef: `mock-ref-${number}`,
+            result: 'passed',
             checkedAt: REFERENCE_DATE.toISOString(),
           }
         : null,

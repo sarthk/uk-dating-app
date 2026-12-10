@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
+import { AuthHasher, LOCAL_DEV_AUTH_HASH_KEY } from '../auth/auth-hasher.js';
 import { buildSeedUsers } from './seed-data.js';
 
+const hasher = new AuthHasher(LOCAL_DEV_AUTH_HASH_KEY, 'test');
+
 describe('buildSeedUsers', () => {
-  const users = buildSeedUsers();
+  const users = buildSeedUsers(hasher);
 
   it('builds 50 users with unique ids and phone hashes', () => {
     expect(users).toHaveLength(50);
@@ -9,8 +13,18 @@ describe('buildSeedUsers', () => {
     expect(new Set(users.map((user) => user.phoneHash)).size).toBe(50);
   });
 
+  it('hashes seeded phone numbers exactly as sign-in does, so they can sign in', () => {
+    users.forEach((user, index) => {
+      const number = `+447700900${String(index + 1).padStart(3, '0')}`;
+      expect(user.phoneHash).toBe(hasher.phoneHash(number));
+    });
+    expect(users[0]?.phoneHash).not.toBe(
+      createHash('sha256').update('+447700900001').digest('hex'),
+    );
+  });
+
   it('is identical on every run', () => {
-    expect(buildSeedUsers()).toEqual(users);
+    expect(buildSeedUsers(hasher)).toEqual(users);
   });
 
   it('places everyone in Leeds, rounded to about 1 km', () => {
@@ -46,6 +60,9 @@ describe('buildSeedUsers', () => {
   it('has a verification record only for verified users, and holds no special category data', () => {
     for (const user of users) {
       expect(user.verification !== null).toBe(user.status === 'verified');
+      if (user.verification) {
+        expect(user.verification.result).toBe('passed');
+      }
       expect(user).not.toHaveProperty('gender');
       expect(user).not.toHaveProperty('orientation');
     }

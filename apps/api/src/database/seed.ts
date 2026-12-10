@@ -1,13 +1,29 @@
 import type { Client } from 'pg';
+import { AuthHasher } from '../auth/auth-hasher.js';
+import { EnvFieldKeyProvider, type FieldKeyProvider } from '../crypto/field-encryption.js';
 import { buildSeedUsers } from './seed-data.js';
+import { recordVerification } from './special-category.js';
+
+export interface SeedOptions {
+  hasher?: AuthHasher;
+  keyProvider?: FieldKeyProvider;
+}
 
 // Development only: wipes the users table (and everything that hangs off it) then reseeds.
-export async function seedDatabase(client: Client, count = 50): Promise<number> {
+// Uses the same AUTH_HASH_KEY and FIELD_ENCRYPTION_KEY as the API, so seeded numbers sign in.
+export async function seedDatabase(
+  client: Client,
+  count = 50,
+  options: SeedOptions = {},
+): Promise<number> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed a production database.');
   }
 
-  const users = buildSeedUsers(count);
+  const hasher = options.hasher ?? new AuthHasher(process.env.AUTH_HASH_KEY);
+  const keyProvider =
+    options.keyProvider ?? new EnvFieldKeyProvider(process.env.FIELD_ENCRYPTION_KEY);
+  const users = buildSeedUsers(hasher, count);
 
   await client.query('BEGIN');
   try {
@@ -18,7 +34,7 @@ export async function seedDatabase(client: Client, count = 50): Promise<number> 
         'INSERT INTO users (id, phone_hash, dob, status) VALUES ($1, $2, $3, $4)',
         [user.id, user.phoneHash, user.dob, user.status],
       );
-      // Gender and orientation stay NULL: they are special category data and T04 adds encryption.
+      // Gender and orientation stay NULL: they are special category data and they are only written through special-category.ts.
       await client.query(
         `INSERT INTO profiles (user_id, display_name, bio, prompts, goal, location)
          VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography)`,
@@ -52,15 +68,13 @@ export async function seedDatabase(client: Client, count = 50): Promise<number> 
         ],
       );
       if (user.verification) {
-        await client.query(
-          'INSERT INTO verifications (user_id, method, vendor_ref, checked_at) VALUES ($1, $2, $3, $4)',
-          [
-            user.id,
-            user.verification.method,
-            user.verification.vendorRef,
-            user.verification.checkedAt,
-          ],
-        );
+        await recordVerification(client, keyProvider, {
+          userId: user.id,
+          method: user.verification.method,
+          vendorRef: user.verification.vendorRef,
+          result: user.verification.result,
+          checkedAt: new Date(user.verification.checkedAt),
+        });
       }
     }
 
