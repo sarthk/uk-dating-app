@@ -2,7 +2,8 @@ import { MockVerificationProvider } from './mock-verification-provider.js';
 
 // Every face-check vendor sits behind this interface (CLAUDE.md: no real vendors wired in dev or
 // tests; the vendor is not chosen yet). The vendor compares a short video selfie with the profile
-// photos. We never receive or store the video: only a result and the vendor's reference.
+// photos and estimates the person's age: a result of `passed` means a live person who matches the
+// photos and is estimated to be 18 or over, and a younger estimate is reported as `under_age`. We never receive or store the video: only a result and the vendor's reference.
 // A real adapter must never log names, photos, video or biometric results.
 export const VERIFICATION_PROVIDER = Symbol('VERIFICATION_PROVIDER');
 

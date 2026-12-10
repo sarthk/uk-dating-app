@@ -82,6 +82,21 @@ describe.skipIf(!adminUrl)('VerificationService.recordResult against a real data
     expect(rows).toEqual([{ verification_id: checkId, status: 'open' }]);
   });
 
+  it('an under-18 estimate suspends a pending member, queues a review and never verifies (#23)', async () => {
+    const { userId, checkId } = await pendingCheck();
+    await expect(service.recordResult(checkId, 'under_age')).resolves.toBe(true);
+    expect(await statusOf(userId)).toBe('suspended');
+    expect(await getVerificationResult(pool, keys, checkId)).toBe('under_age');
+    expect(await queueSize(userId)).toBe(1);
+  });
+
+  it('an under-18 estimate cannot be overturned by a later pass for the same session', async () => {
+    const { userId, checkId } = await pendingCheck();
+    await service.recordResult(checkId, 'under_age');
+    await expect(service.recordResult(checkId, 'passed')).resolves.toBe(false);
+    expect(await statusOf(userId)).toBe('suspended');
+  });
+
   it('records a result only once: a repeated or contradicting delivery changes nothing', async () => {
     const { userId, checkId } = await pendingCheck();
     await service.recordResult(checkId, 'failed');

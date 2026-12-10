@@ -8,6 +8,9 @@ describe('verificationResultBodySchema', () => {
     expect(verificationResultBodySchema.safeParse({ reference, outcome: 'passed' }).success).toBe(
       true,
     );
+    expect(
+      verificationResultBodySchema.safeParse({ reference, outcome: 'under_age' }).success,
+    ).toBe(true);
     expect(verificationResultBodySchema.safeParse({ reference, outcome: 'failed' }).success).toBe(
       true,
     );

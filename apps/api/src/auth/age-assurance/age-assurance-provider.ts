@@ -2,7 +2,8 @@ import { MockAgeAssuranceProvider } from './mock-age-assurance-provider.js';
 
 // Every age-assurance vendor sits behind this interface (CLAUDE.md: no real vendors wired in dev
 // or tests). Online Safety Act duty: confirm an adult before anyone can reach other profiles.
-// A real adapter must never log the date of birth or any document data.
+// This only checks the date of birth a person declares (self-declaration); the age estimate in the
+// face check (VerificationService) is the real age assurance. A real adapter must never log the date of birth or any document data.
 export const AGE_ASSURANCE_PROVIDER = Symbol('AGE_ASSURANCE_PROVIDER');
 
 // `unconfirmed` means the provider could not decide; sign-up treats it like under age.

@@ -96,12 +96,22 @@ describe('VerificationService.recordResult', () => {
     expect((values[1] as Buffer).toString('utf8')).not.toContain('passed');
     expect(values[2]).toBe('face_check');
     expect(values[3]).toBe(true);
+    expect(values[4]).toBe(false);
   });
 
   it('marks a failed check so it is queued for review rather than verifying anyone', async () => {
     const { service, query } = recorded(1);
     await service.recordResult('row-1', 'failed');
     expect((query.mock.calls[0]?.[1] as unknown[])[3]).toBe(false);
+  });
+
+  it('treats an under-18 estimate as not passed, so it suspends and queues for review', async () => {
+    const { service, query } = recorded(1);
+    await service.recordResult('row-1', 'under_age');
+    const values = query.mock.calls[0]?.[1] as unknown[];
+    expect(values[3]).toBe(false);
+    expect(values[4]).toBe(true);
+    expect((values[1] as Buffer).toString('utf8')).not.toContain('under_age');
   });
 
   it('says nothing was recorded when the session is unknown or already has a result', async () => {
