@@ -21,7 +21,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.2b `otp_challenges` table and an OTP service: keyed phone hash, 6-digit code, hashed code and expiry stored, code sent through the SMS provider; tests.
   - [x] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
   - [x] T05.3a `OtpService.verifyCode`: checks the code against the newest open challenge, honours expiry, allows at most 5 wrong attempts, closes the challenge on success; tests.
-  - [ ] T05.3b Session tokens: HS256 JWT issue and verify helper (key from env, dev key in `.env.example` only, refused in production, short expiry); unit tests.
+  - [x] T05.3b Session tokens: HS256 JWT issue and verify helper (key from env, dev key in `.env.example` only, refused in production, short expiry); unit tests.
   - [ ] T05.3c `POST /auth/verify`: returns a session token for an existing member, or a sign-up-only token for a new number (no `users` row until the date of birth is known in T06); tests.
   - [ ] T05.3d Auth guard and `@CurrentUser()` decorator; sign-up-only tokens rejected on member routes; tests.
   - [ ] T05.4 Rate limiting and abuse-case tests.
