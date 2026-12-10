@@ -3,6 +3,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import { DatabaseService } from '../database/database.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthHasher } from './auth-hasher.js';
+import { MemberAuthGuard } from './member-auth.guard.js';
 import { MemberLookup } from './member-lookup.js';
 import { OtpService } from './otp.service.js';
 import { SessionTokens } from './session-tokens.js';
@@ -29,6 +30,8 @@ import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-pro
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => new MemberLookup(database.pool),
     },
+    MemberAuthGuard,
   ],
+  exports: [MemberAuthGuard, SessionTokens, MemberLookup],
 })
 export class AuthModule {}
