@@ -40,6 +40,11 @@ Newest first. Each entry: date, decision, reason, who decided (owner or Claude).
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
 
+## 2026-12-10 — Reviewer as QA tester (owner)
+
+- Besides reviewing each PR, the reviewer audits everything merged into `main` like a manual tester (changes since the last audit, plus a full sweep at least daily) and files problems as `qa` / `qa-critical` issues.
+- The builder fixes `qa-critical` issues before anything else and `qa` issues before starting a new task, in small fix PRs that close the issues.
+
 ## 2026-12-10 — Small steps and checkpoints (owner)
 
 - Tasks from T03 on are split into steps of about 5–10 minutes. Each builder run does at most two steps and pushes after each, working on a draft PR that becomes ready for review when the task is done. A run cut off by usage limits loses at most one step.
