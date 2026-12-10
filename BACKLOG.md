@@ -8,8 +8,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [x] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/3
 - [x] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/4
 - [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
-  - [ ] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
-  - [ ] T04.2 Encrypt gender, orientation and verification result columns; tests.
+  - [x] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
+  - [x] T04.2 Encrypt gender, orientation and verification result columns; tests.
   - [ ] T04.3 Row-level security policies for profiles and preferences; tests that one user cannot read another's private fields.
 
 ## Phase 2 — Getting in

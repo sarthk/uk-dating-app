@@ -123,8 +123,8 @@ describe.skipIf(!adminUrl)('database schema', () => {
       .map((row) => `${row.table_name}.${row.column_name}:${row.data_type}`)
       .sort();
     expect(columns).toEqual([
-      'profiles.gender_encrypted:bytea',
-      'profiles.orientation_encrypted:bytea',
+      'profile_private.gender_encrypted:bytea',
+      'profile_private.orientation_encrypted:bytea',
       'verifications.result_encrypted:bytea',
     ]);
   });
@@ -158,7 +158,7 @@ describe.skipIf(!adminUrl)('database schema', () => {
   });
 
   it('rolls back cleanly', async () => {
-    await runMigrations(urlForDatabase(databaseName), 'down');
+    await runMigrations(urlForDatabase(databaseName), 'down', Infinity);
     const { rows } = await db.query(
       "SELECT count(*)::int AS tables FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'",
     );
