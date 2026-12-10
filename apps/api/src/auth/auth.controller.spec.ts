@@ -2,9 +2,10 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { AuthController } from './auth.controller.js';
 import { MemberLookup } from './member-lookup.js';
-import { OTP_TTL_SECONDS, OtpService } from './otp.service.js';
+import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
 import {
   MEMBER_TOKEN_TTL_SECONDS,
   SessionTokens,
@@ -23,7 +24,10 @@ describe('POST /auth/otp', () => {
         { provide: SessionTokens, useValue: {} },
         { provide: MemberLookup, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(ClientRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
   });
@@ -73,6 +77,21 @@ describe('POST /auth/otp', () => {
     ]);
   });
 
+  it('answers 429 with Retry-After and a fixed message when the number has asked too often', async () => {
+    requestCode.mockRejectedValue(new OtpRateLimitedError(240));
+
+    const response = await request(app.getHttpServer())
+      .post('/auth/otp')
+      .send({ phone: '07700 900123' })
+      .expect(429);
+
+    expect(response.headers['retry-after']).toBe('240');
+    expect(response.body.message).toBe(
+      'You have asked for too many codes. Please wait a few minutes and try again.',
+    );
+    expect(JSON.stringify(response.body)).not.toContain('7700900123');
+  });
+
   it('answers 503 with a fixed message, and no detail, when the code cannot be sent', async () => {
     requestCode.mockRejectedValue(new Error('vendor said no for +447700900123'));
 
@@ -104,7 +123,10 @@ describe('POST /auth/verify', () => {
         { provide: SessionTokens, useValue: { issueMember, issueSignup } },
         { provide: MemberLookup, useValue: { findIdByPhoneHash } },
       ],
-    }).compile();
+    })
+      .overrideGuard(ClientRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
   });

@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — T05.4 OTP rate limiting (Claude)
+
+- **Per number: 3 codes per 10 minutes**, counted in a new `otp_request_limits` table (phone hash, window start, count) with one atomic upsert, so the limit holds across API instances and parallel requests cannot exceed it. Fixed window; a refused request stores and sends nothing, and the last code stays usable. The 429 answer is identical for members and strangers.
+- **Per client address: 60 requests per 10 minutes** across `/auth/otp` and `/auth/verify` (`AUTH_IP_LIMIT`, `AUTH_IP_WINDOW_SECONDS`; invalid values stop the API starting). In memory and per instance, so it is only a backstop against floods; the per-number and wrong-guess limits are the ones that hold everywhere. The default is generous because phones on one mobile network can share an address. Forged `X-Forwarded-For` headers are ignored. **Owner decision when hosting:** behind a load balancer the API needs Express "trust proxy" set to the right hop count, otherwise every member looks like the same address.
+- Rows in `otp_request_limits` are never deleted yet (one small row per number that ever asked). A clean-up job for old rows can come with the job runner in T13.
+
 ## 2026-12-10 — One session-token module, #15 (Claude)
 
 Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the plan is no `users` row until the date of birth is checked in T06, so a new number needs a sign-up-only token. Removed `SessionTokenService`, its spec and `JWT_SECRET`, and merged the duplicated T05 steps into one list (T05.3a to T05.3d). Suspended members are still stopped by the auth guard checking status, not by the token.
@@ -71,6 +77,11 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - Stack: pnpm monorepo, Expo mobile app, NestJS API, Next.js moderation console, Postgres + PostGIS, BullMQ.
 - All vendors behind interfaces with mocks until the owner signs contracts.
 - Launch city: Leeds. Working name not chosen yet.
+
+## 2026-12-10 — OTP request limits (T05.4)
+
+- Codes per phone number: at most 3 per 10 minutes and at most 10 per 24 hours (fixed windows, counted in `otp_request_limits`). The daily figure was the builder's choice after review; it caps texting a victim's phone at 10 a day and code guessing at 50 tries a day, and a genuine member rarely needs more. The owner can change `OTP_DAILY_REQUEST_LIMIT`.
+- Per-address limiter counts IPv6 clients by /64 prefix; IPv4 (and IPv4-mapped IPv6) by full address.
 
 ## Ideas for the owner
 

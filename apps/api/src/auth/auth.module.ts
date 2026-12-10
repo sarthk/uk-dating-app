@@ -1,7 +1,13 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
 import { DatabaseService } from '../database/database.service.js';
+import {
+  CLIENT_RATE_LIMITER,
+  ClientRateLimitGuard,
+} from '../common/rate-limit/client-rate-limit.guard.js';
+import { FixedWindowLimiter } from '../common/rate-limit/fixed-window-limiter.js';
 import { AuthController } from './auth.controller.js';
+import { readAuthRateLimitConfig } from './auth-rate-limit-config.js';
 import { AuthHasher } from './auth-hasher.js';
 import { MemberAuthGuard } from './member-auth.guard.js';
 import { MemberLookup } from './member-lookup.js';
@@ -30,6 +36,14 @@ import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-pro
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => new MemberLookup(database.pool),
     },
+    {
+      provide: CLIENT_RATE_LIMITER,
+      useFactory: () => {
+        const { limit, windowSeconds } = readAuthRateLimitConfig(process.env);
+        return new FixedWindowLimiter(limit, windowSeconds * 1000);
+      },
+    },
+    ClientRateLimitGuard,
     MemberAuthGuard,
   ],
   exports: [MemberAuthGuard, SessionTokens, MemberLookup],

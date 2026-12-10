@@ -2,8 +2,12 @@ import {
   Body,
   Controller,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
   Post,
+  Res,
+  UseGuards,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -15,9 +19,11 @@ import {
   type VerifyOtpBody,
   type VerifyOtpResponse,
 } from '@uk-dating-app/shared';
+import type { Response } from 'express';
+import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MemberLookup } from './member-lookup.js';
-import { OTP_TTL_SECONDS, OtpService } from './otp.service.js';
+import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
 import {
   MEMBER_TOKEN_TTL_SECONDS,
   SessionTokens,
@@ -25,6 +31,7 @@ import {
 } from './session-tokens.js';
 
 @Controller('auth')
+@UseGuards(ClientRateLimitGuard)
 export class AuthController {
   constructor(
     @Inject(OtpService) private readonly otp: OtpService,
@@ -33,15 +40,24 @@ export class AuthController {
   ) {}
 
   // Always answers the same way whether or not the number belongs to a member, so it cannot be
-  // used to find out who has an account. The code itself only ever goes out by SMS.
+  // used to find out who has an account, and the same goes for the "too many requests" answer.
+  // The code itself only ever goes out by SMS.
   @Post('otp')
   @HttpCode(202)
   async requestCode(
     @Body(new ZodValidationPipe(requestOtpBodySchema)) body: RequestOtpBody,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<RequestOtpResponse> {
     try {
       await this.otp.requestCode(body.phone);
-    } catch {
+    } catch (error) {
+      if (error instanceof OtpRateLimitedError) {
+        response.setHeader('Retry-After', String(error.retryAfterSeconds));
+        throw new HttpException(
+          'You have asked for too many codes. Please wait a few minutes and try again.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
       // Fixed message: the underlying error is deliberately dropped so it cannot carry the number.
       throw new ServiceUnavailableException(
         'We could not send a code just now. Please try again shortly.',
