@@ -83,6 +83,14 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - Codes per phone number: at most 3 per 10 minutes and at most 10 per 24 hours (fixed windows, counted in `otp_request_limits`). The daily figure was the builder's choice after review; it caps texting a victim's phone at 10 a day and code guessing at 50 tries a day, and a genuine member rarely needs more. The owner can change `OTP_DAILY_REQUEST_LIMIT`.
 - Per-address limiter counts IPv6 clients by /64 prefix; IPv4 (and IPv4-mapped IPv6) by full address.
 
+## 2026-12-10 — Sign-up and 18+ check (T06)
+
+- `POST /auth/signup` takes the sign-up token from `/auth/verify` and a date of birth (YYYY-MM-DD). The `users` row is created only when the age-assurance provider says adult and the shared 18+ rule agrees, so a faulty provider cannot store a child's date of birth. Under-18 and "could not confirm" both answer 403 and store nothing; a number that already has an account gets 409.
+- The 18+ rule uses the UK calendar date (Europe/London); a 29 February birthday counts from 1 March.
+- Member routes re-check the stored date of birth on every request (in the same query as the status check), so even an under-18 row that got in some other way cannot reach anything behind `MemberAuthGuard`.
+- Only a mock age-assurance provider exists; the API refuses to start in production until the owner picks a vendor.
+- `/auth/signup` shares the per-address sign-in rate limit with `/auth/otp` and `/auth/verify`.
+
 ## Ideas for the owner
 
 Claude adds ideas here instead of building unrequested features.
