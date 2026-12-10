@@ -3,7 +3,10 @@ import { AuthModule } from '../auth/auth.module.js';
 import { EnvFieldKeyProvider, type FieldKeyProvider } from '../crypto/field-encryption.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DatabaseService } from '../database/database.service.js';
+import { VendorSecret } from './vendor-secret.js';
+import { VendorSecretGuard } from './vendor-secret.guard.js';
 import { VerificationController } from './verification.controller.js';
+import { VerificationResultController } from './verification-result.controller.js';
 import {
   createVerificationProvider,
   VERIFICATION_PROVIDER,
@@ -15,8 +18,13 @@ const FIELD_KEY_PROVIDER = Symbol('FIELD_KEY_PROVIDER');
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [VerificationController],
+  controllers: [VerificationController, VerificationResultController],
   providers: [
+    VendorSecretGuard,
+    {
+      provide: VendorSecret,
+      useFactory: () => new VendorSecret(process.env.VERIFICATION_VENDOR_SECRET),
+    },
     {
       provide: VERIFICATION_PROVIDER,
       useFactory: () => createVerificationProvider(process.env.NODE_ENV),

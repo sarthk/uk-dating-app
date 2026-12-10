@@ -35,7 +35,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **T07 Face check flow.** Depends on T06.
   - [x] T07.1 Verification vendor interface and mock; `POST /verification/session`.
   - [x] T07.2a Result recording: `verification_reviews` queue table (no member access); `VerificationService.recordResult` stores the encrypted result once, a pass makes a pending member verified, a fail queues a review, all in one statement; tests.
-  - [ ] T07.2b Vendor result endpoint: the vendor's result is delivered to the API, checked with a shared secret (mock provider), and passed to `recordResult`; tests.
+  - [x] T07.2b Vendor result endpoint: the vendor's result is delivered to the API, checked with a shared secret (mock provider), and passed to `recordResult`; tests.
   - [ ] T07.3 Visibility gate: only verified users appear in any profile query; tests.
 - [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
   - [ ] T08.1 Navigation skeleton, phone number and code screens against the API.
