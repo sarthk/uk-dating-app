@@ -6,6 +6,7 @@ import { AuthController } from '../../auth/auth.controller.js';
 import { MemberLookup } from '../../auth/member-lookup.js';
 import { OtpService } from '../../auth/otp.service.js';
 import { SessionTokens } from '../../auth/session-tokens.js';
+import { SignupService } from '../../auth/signup.service.js';
 import { CLIENT_RATE_LIMITER, ClientRateLimitGuard, clientKey } from './client-rate-limit.guard.js';
 import { FixedWindowLimiter } from './fixed-window-limiter.js';
 
@@ -25,6 +26,7 @@ describe('ClientRateLimitGuard on the sign-in routes', () => {
         { provide: OtpService, useValue: { requestCode, verifyCode } },
         { provide: SessionTokens, useValue: {} },
         { provide: MemberLookup, useValue: {} },
+        { provide: SignupService, useValue: {} },
         { provide: CLIENT_RATE_LIMITER, useValue: new FixedWindowLimiter(4, 60_000, () => now) },
         ClientRateLimitGuard,
       ],

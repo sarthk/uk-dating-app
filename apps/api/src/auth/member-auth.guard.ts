@@ -1,3 +1,4 @@
+import { isAdult } from '@uk-dating-app/shared';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -6,6 +7,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { bearerToken } from './bearer-token.js';
 import type { MemberRequest } from './current-user.js';
 import { MemberLookup } from './member-lookup.js';
 import { SessionTokens } from './session-tokens.js';
@@ -32,21 +34,20 @@ export class MemberAuthGuard implements CanActivate {
     }
 
     // Checked on every request so a suspension takes effect at once, not when the token expires.
-    const status = await this.members.findStatusById(claims.userId);
-    if (status === null) {
+    const access = await this.members.findAccessById(claims.userId);
+    if (access === null) {
       throw new UnauthorizedException('Please sign in again.');
     }
-    if (status === 'suspended') {
+    // Adult gate (Online Safety Act): the stored date of birth is re-checked on every request, so
+    // no under-18 account can reach member routes, whatever token it holds or how it was created.
+    if (!isAdult(access.dateOfBirth)) {
+      throw new ForbiddenException('You must be 18 or over to use this app.');
+    }
+    if (access.status === 'suspended') {
       throw new ForbiddenException('This account is suspended.');
     }
 
     request.member = { userId: claims.userId };
     return true;
   }
-}
-
-function bearerToken(header: string | string[] | undefined): string | null {
-  if (typeof header !== 'string') return null;
-  const match = /^Bearer ([^\s]+)$/.exec(header);
-  return match?.[1] ?? null;
 }

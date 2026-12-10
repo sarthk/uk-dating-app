@@ -1,6 +1,8 @@
 import {
   Body,
+  ConflictException,
   Controller,
+  ForbiddenException,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -13,9 +15,12 @@ import {
 } from '@nestjs/common';
 import {
   requestOtpBodySchema,
+  signupBodySchema,
   verifyOtpBodySchema,
   type RequestOtpBody,
   type RequestOtpResponse,
+  type SignupBody,
+  type SignupResponse,
   type VerifyOtpBody,
   type VerifyOtpResponse,
 } from '@uk-dating-app/shared';
@@ -23,6 +28,8 @@ import type { Response } from 'express';
 import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MemberLookup } from './member-lookup.js';
+import { CurrentSignup, SignupAuthGuard } from './signup-auth.guard.js';
+import { SignupService } from './signup.service.js';
 import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
 import {
   MEMBER_TOKEN_TTL_SECONDS,
@@ -37,6 +44,7 @@ export class AuthController {
     @Inject(OtpService) private readonly otp: OtpService,
     @Inject(SessionTokens) private readonly tokens: SessionTokens,
     @Inject(MemberLookup) private readonly members: MemberLookup,
+    @Inject(SignupService) private readonly signup: SignupService,
   ) {}
 
   // Always answers the same way whether or not the number belongs to a member, so it cannot be
@@ -92,5 +100,32 @@ export class AuthController {
       token: await this.tokens.issueSignup(result.phoneHash),
       expiresInSeconds: SIGNUP_TOKEN_TTL_SECONDS,
     };
+  }
+
+  // Finishes sign-up for a number confirmed by /auth/verify. Under-18 and unconfirmed ages are
+  // refused and nothing is stored. The date of birth is not echoed back or logged.
+  @Post('signup')
+  @HttpCode(201)
+  @UseGuards(SignupAuthGuard)
+  async signUp(
+    @CurrentSignup() current: { phoneHash: string },
+    @Body(new ZodValidationPipe(signupBodySchema)) body: SignupBody,
+  ): Promise<SignupResponse> {
+    const result = await this.signup.signUp(current.phoneHash, body.dateOfBirth);
+    switch (result.outcome) {
+      case 'under_age':
+        throw new ForbiddenException('You must be 18 or over to use this app.');
+      case 'unconfirmed':
+        throw new ForbiddenException(
+          'We could not confirm your age, so we cannot create an account.',
+        );
+      case 'already_member':
+        throw new ConflictException('You already have an account. Please sign in.');
+      case 'created':
+        return {
+          token: await this.tokens.issueMember(result.userId),
+          expiresInSeconds: MEMBER_TOKEN_TTL_SECONDS,
+        };
+    }
   }
 }

@@ -5,6 +5,7 @@ import request from 'supertest';
 import { ClientRateLimitGuard } from '../common/rate-limit/client-rate-limit.guard.js';
 import { AuthController } from './auth.controller.js';
 import { MemberLookup } from './member-lookup.js';
+import { SignupService } from './signup.service.js';
 import { OTP_TTL_SECONDS, OtpRateLimitedError, OtpService } from './otp.service.js';
 import {
   MEMBER_TOKEN_TTL_SECONDS,
@@ -23,6 +24,7 @@ describe('POST /auth/otp', () => {
         { provide: OtpService, useValue: { requestCode } },
         { provide: SessionTokens, useValue: {} },
         { provide: MemberLookup, useValue: {} },
+        { provide: SignupService, useValue: {} },
       ],
     })
       .overrideGuard(ClientRateLimitGuard)
@@ -122,6 +124,7 @@ describe('POST /auth/verify', () => {
         { provide: OtpService, useValue: { verifyCode } },
         { provide: SessionTokens, useValue: { issueMember, issueSignup } },
         { provide: MemberLookup, useValue: { findIdByPhoneHash } },
+        { provide: SignupService, useValue: {} },
       ],
     })
       .overrideGuard(ClientRateLimitGuard)
