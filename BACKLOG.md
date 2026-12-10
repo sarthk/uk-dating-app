@@ -32,7 +32,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T06.2a Age-assurance interface and mock (outcome: adult, under age or unconfirmed; mock derives it from the declared date of birth); production refuses to start without a real provider.
   - [x] T06.2b `POST /auth/signup`: sign-up-only token plus date of birth; under-18 or unconfirmed is refused and no `users` row or date of birth is stored (date of birth never logged; the only thing kept is the T06.3a lockout marker); an adult gets a `users` row and a member token; tests.
   - [x] T06.2c Adult gate: member routes re-check the stored date of birth and refuse anyone under 18, so no under-18 account can reach other profiles; tests.
-  - [ ] T06.3a Under-18 lockout (issue #23): an under-18 refusal locks that phone number out of sign-up for 30 days (`UNDER_18_LOCKOUT_DAYS`); only a keyed phone-hash marker with an expiry is stored, never the date of birth; same refusal whatever date is tried next; tests.
+  - [x] T06.3a Under-18 lockout (issue #23): an under-18 refusal locks that phone number out of sign-up for 30 days (`UNDER_18_LOCKOUT_DAYS`); only a keyed phone-hash marker with an expiry is stored, never the date of birth; same refusal whatever date is tried next; tests.
   - [ ] T06.3b Real age assurance sits in the face check (issue #23): the vendor can report `under_age`; that member is suspended, never verified, and queued for review; the declared-date check stays a self-declaration gate; tests.
 - [x] **T07 Face check flow.** Depends on T06. PR: https://github.com/sarthk/uk-dating-app/pull/26
   - [x] T07.1 Verification vendor interface and mock; `POST /verification/session`.

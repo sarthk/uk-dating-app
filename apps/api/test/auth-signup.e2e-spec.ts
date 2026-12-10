@@ -59,7 +59,9 @@ describe.skipIf(!adminUrl)('POST /auth/signup against a real database', () => {
   beforeEach(async () => {
     sms.clear();
     ageAssurance.respondWith(undefined);
-    await testDb.client.query('TRUNCATE otp_challenges, otp_request_limits, users CASCADE');
+    await testDb.client.query(
+      'TRUNCATE otp_challenges, otp_request_limits, under_age_lockouts, users CASCADE',
+    );
   });
 
   // Runs the real sign-in steps and returns the sign-up token for a brand-new number.
@@ -111,6 +113,52 @@ describe.skipIf(!adminUrl)('POST /auth/signup against a real database', () => {
 
     expect(response.body.token).toBeUndefined();
     expect(await countUsers()).toBe(0);
+  });
+
+  it('locks the number out after an under-18 date, so another date straight away fails (#23)', async () => {
+    const token = await signupToken();
+    await signUp(token, yearsAgo(16)).expect(403);
+
+    const retry = await signUp(token, yearsAgo(30)).expect(403);
+
+    expect(retry.body.token).toBeUndefined();
+    expect(await countUsers()).toBe(0);
+    const { rows } = await testDb.client.query(
+      "SELECT phone_hash, locked_until > now() + interval '29 days' AS long_lock FROM under_age_lockouts",
+    );
+    expect(rows).toEqual([{ phone_hash: hasher.phoneHash(phone), long_lock: true }]);
+  });
+
+  it('keeps no date of birth in the lockout table', async () => {
+    const token = await signupToken();
+    await signUp(token, yearsAgo(16)).expect(403);
+
+    const { rows } = await testDb.client.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'under_age_lockouts'",
+    );
+    expect(rows.map((r) => r.column_name).sort()).toEqual(['locked_until', 'phone_hash']);
+  });
+
+  it('lets the number sign up again once the lockout has ended, and clears the marker', async () => {
+    const token = await signupToken();
+    await signUp(token, yearsAgo(16)).expect(403);
+    await testDb.client.query(
+      "UPDATE under_age_lockouts SET locked_until = now() - interval '1 second'",
+    );
+
+    await signUp(token, yearsAgo(30)).expect(201);
+
+    const { rows } = await testDb.client.query('SELECT 1 FROM under_age_lockouts');
+    expect(rows).toHaveLength(0);
+  });
+
+  it('does not lock the number out when the age simply cannot be confirmed', async () => {
+    ageAssurance.respondWith('unconfirmed');
+    const token = await signupToken();
+    await signUp(token, yearsAgo(30)).expect(403);
+    ageAssurance.respondWith(undefined);
+
+    await signUp(token, yearsAgo(30)).expect(201);
   });
 
   it('refuses a child even if the age provider wrongly says adult', async () => {

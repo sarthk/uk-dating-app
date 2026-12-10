@@ -20,6 +20,7 @@ import { OtpService } from './otp.service.js';
 import { SessionTokens } from './session-tokens.js';
 import { SignupAuthGuard } from './signup-auth.guard.js';
 import { SignupService } from './signup.service.js';
+import { readUnder18LockoutDays } from './under-18-lockout-config.js';
 import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-provider.js';
 
 @Module({
@@ -40,7 +41,7 @@ import { createSmsProvider, SMS_PROVIDER, type SmsProvider } from './sms/sms-pro
       provide: SignupService,
       inject: [DatabaseService, AGE_ASSURANCE_PROVIDER],
       useFactory: (database: DatabaseService, ageAssurance: AgeAssuranceProvider) =>
-        new SignupService(database.pool, ageAssurance),
+        new SignupService(database.pool, ageAssurance, readUnder18LockoutDays(process.env)),
     },
     SignupAuthGuard,
     {

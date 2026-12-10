@@ -67,6 +67,14 @@ describe('POST /auth/signup', () => {
     expect(JSON.stringify(response.body)).not.toContain('2015-01-01');
   });
 
+  it('refuses a locked-out number with 403, without saying why or echoing the date', async () => {
+    signUp.mockResolvedValue({ outcome: 'locked_out' });
+    const response = await post({ dateOfBirth: '1990-04-12' }).expect(403);
+    expect(response.body.token).toBeUndefined();
+    expect(JSON.stringify(response.body)).not.toContain('1990-04-12');
+    expect(JSON.stringify(response.body)).not.toMatch(/18|under/i);
+  });
+
   it('refuses when the age cannot be confirmed', async () => {
     signUp.mockResolvedValue({ outcome: 'unconfirmed' });
     await post({ dateOfBirth: '1990-04-12' }).expect(403);
