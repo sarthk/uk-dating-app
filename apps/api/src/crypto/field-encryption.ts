@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { parseBase64Key } from './env-key.js';
 
 // Field encryption for special category data (gender, orientation, verification result).
 // Layout of the stored bytes: version (1) | IV (12) | GCM tag (16) | ciphertext.
 // The version byte lets keys be rotated later; a KMS-backed provider can replace the env one.
 
-const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const HEADER_BYTES = 1 + IV_BYTES + TAG_BYTES;
@@ -30,19 +30,7 @@ export class EnvFieldKeyProvider implements FieldKeyProvider {
   private readonly key: Buffer;
 
   constructor(base64Key: string | undefined, nodeEnv: string | undefined = process.env.NODE_ENV) {
-    if (!base64Key) {
-      throw new Error(
-        'FIELD_ENCRYPTION_KEY is not set. Generate one with: openssl rand -base64 32',
-      );
-    }
-    const key = Buffer.from(base64Key.trim(), 'base64');
-    if (key.length !== KEY_BYTES || key.toString('base64') !== base64Key.trim()) {
-      throw new Error('FIELD_ENCRYPTION_KEY must be 32 random bytes, base64 encoded.');
-    }
-    if (nodeEnv === 'production' && base64Key.trim() === LOCAL_DEV_KEY) {
-      throw new Error('The local development FIELD_ENCRYPTION_KEY must not be used in production.');
-    }
-    this.key = key;
+    this.key = parseBase64Key('FIELD_ENCRYPTION_KEY', base64Key, LOCAL_DEV_KEY, nodeEnv);
   }
 
   keyFor(version: number): Buffer {

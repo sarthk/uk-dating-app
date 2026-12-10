@@ -1,14 +1,19 @@
 import 'reflect-metadata';
+import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { AuthHasher } from '../src/auth/auth-hasher.js';
 
 describe('GET /health', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AuthHasher)
+      .useValue(new AuthHasher(randomBytes(32).toString('base64'), 'test'))
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
   });
