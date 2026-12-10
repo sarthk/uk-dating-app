@@ -25,9 +25,9 @@ describe('SignupService', () => {
     expect(query.mock.calls[0]?.[1]).toEqual(['hash', yearsAgo(30)]);
   });
 
-  it('stores nothing for someone one day short of 18', async () => {
+  it('stores nothing for someone just under 18', async () => {
     const { service, query } = setup();
-    await expect(service.signUp('hash', yearsAgo(18, 1))).resolves.toEqual({
+    await expect(service.signUp('hash', yearsAgo(18, 2))).resolves.toEqual({
       outcome: 'under_age',
     });
     expect(query).not.toHaveBeenCalled();

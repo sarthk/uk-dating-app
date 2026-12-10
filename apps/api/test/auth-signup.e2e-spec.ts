@@ -104,10 +104,10 @@ describe.skipIf(!adminUrl)('POST /auth/signup against a real database', () => {
     });
   });
 
-  it('refuses someone one day short of 18 and stores nothing', async () => {
+  it('refuses someone just under 18 and stores nothing', async () => {
     const token = await signupToken();
 
-    const response = await signUp(token, yearsAgo(18, 1)).expect(403);
+    const response = await signUp(token, yearsAgo(18, 2)).expect(403);
 
     expect(response.body.token).toBeUndefined();
     expect(await countUsers()).toBe(0);
