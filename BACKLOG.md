@@ -1,18 +1,13 @@
 # Backlog
 
-Work top to bottom. One task (T-number) per pull request. Each task is split into small steps of about 5–10 minutes' work (roughly 50–150 changed lines). A builder run does at most two steps, ticking each step on the task's branch as it finishes and pushing straight away, so a run cut off by usage limits loses at most one step. When every step of a task is ticked, tick the task, add the PR link and mark the PR ready for review. If a step turns out bigger than about 10 minutes, split it into smaller steps here and do only the first. Mark `[blocked: reason]` if stuck. The owner may reorder this list at any time; the order here wins.
+Work top to bottom. One task (T-number) per pull request. From T04 on, each task is split into small steps of about 5–10 minutes' work (roughly 50–150 changed lines). A builder run does at most two steps, ticking each step on the task's branch as it finishes and pushing straight away, so a run cut off by usage limits loses at most one step. When every step of a task is ticked, tick the task, add the PR link and mark the PR ready for review. If a step turns out bigger than about 10 minutes, split it into smaller steps here and do only the first. Mark `[blocked: reason]` if stuck. The owner may reorder this list at any time; the order here wins.
 
 ## Phase 1 — Foundations
 
 - [x] **T01 Monorepo scaffold.** pnpm workspaces with `apps/mobile` (Expo, TypeScript), `apps/api` (NestJS), `apps/admin` (Next.js), `packages/shared`. ESLint, Prettier, TypeScript strict, `.env.example`, root scripts `lint`, `typecheck`, `test`. A health-check endpoint and one passing test per package. PR: https://github.com/sarthk/uk-dating-app/pull/2
 - [x] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/3
-- [ ] **T03 Local database.** Depends on T01.
-    - [ ] T03.1 Docker Compose with Postgres + PostGIS and Redis; database variables in `.env.example`; short dev section in README.
-    - [ ] T03.2 Migration tool in `apps/api` (record the choice in DECISIONS.md); first migration enables PostGIS; CI runs migrations against a Postgres service.
-    - [ ] T03.3 Migration for `users` and `profiles`.
-    - [ ] T03.4 Migration for `photos`, `verifications` and `preferences`.
-    - [ ] T03.5 Seed script with 50 fake Leeds users (invented data only).
-- [ ] **T04 Encryption and RLS.** Depends on T03.
+- [ ] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01.
+- [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
     - [ ] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
     - [ ] T04.2 Encrypt gender, orientation and verification result columns; tests.
     - [ ] T04.3 Row-level security policies for profiles and preferences; tests that one user cannot read another's private fields.
