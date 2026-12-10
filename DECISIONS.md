@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, reason, who decided (owner or Claude). Claude adds technical decisions; product decisions need the owner.
 
+## 2026-12-10 — T02 CI (Claude)
+
+- One GitHub Actions job (`.github/workflows/ci.yml`) on every pull request, on pushes to `main` and on manual dispatch: frozen-lockfile install, then `format:check`, `lint`, `typecheck`, `test`. A single job keeps Actions minutes and setup time low; split it only if it gets slow.
+- Node version comes from `.nvmrc` and pnpm from `packageManager`, so CI and local runs use the same versions. Read-only token permissions; superseded runs on the same branch are cancelled.
+- Adding `format:check` surfaced two merge artefacts on `main` (a missing blank line in `DECISIONS.md` and the README "How this repo is built" bullets landing under "Getting started"); both fixed in this PR with the owner's wording unchanged.
+
 ## 2026-12-10 — T01 monorepo scaffold (Claude)
 
 - **Versions.** Expo SDK 58 (React Native 0.88, React 19.3), NestJS 12, Next.js 16, ESLint 10 (flat config), Prettier 3. These are the current stable majors; later tasks must not move them without a backlog task saying so.
@@ -12,6 +18,7 @@ Newest first. Each entry: date, decision, reason, who decided (owner or Claude).
 - **One root ESLint config** for every package, with React Hooks rules for mobile and admin and Next.js rules for admin. `no-console` is an error so nothing logs personal data by accident; a proper logger comes with later tasks. `eslint-plugin-jsx-a11y` is left out because it does not support ESLint 10 yet; mobile tests query by accessibility role instead.
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
+
 ## 2026-12-10 — Reviewer task and low usage (owner)
 
 - Owner wants minimal involvement and low Claude usage. A separate scheduled reviewer task reviews builder PRs and marks them approved or requests changes; the builder fixes requested changes; the owner only merges approved PRs (Claude does not merge).
