@@ -11,7 +11,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
   - [x] T04.2 Encrypt gender, orientation and verification result columns; tests.
   - [x] T04.3a App role, `app_current_user_id()` and a `withUser` helper; owner-only row-level security on `profile_private` and `verifications`; tests that one user cannot read another's special category data.
-  - [ ] T04.3b Owner-only row-level security and column grants on `users`, `profiles`, `preferences` and `photos` (users cannot set their own status, photo moderation status or AI score); tests.
+  - [x] T04.3b Owner-only row-level security and column grants on `users`, `profiles`, `preferences` and `photos` (users cannot set their own status, photo moderation status or AI score); tests.
 
 ## Phase 2 — Getting in
 
