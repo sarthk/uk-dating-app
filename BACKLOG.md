@@ -29,7 +29,9 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.4c Review fixes: daily cap of 10 codes per number in the same atomic upsert (new migration, e2e test across several 10-minute windows); per-address limiter keys IPv6 clients by /64 prefix, with unit tests.
 - [ ] **T06 18+ age check.** Depends on T05.
   - [x] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
-  - [ ] T06.2 API gate: under-18 accounts never reach other profiles; age-assurance interface and mock.
+  - [x] T06.2a Age-assurance interface and mock (outcome: adult, under age or unconfirmed; mock derives it from the declared date of birth); production refuses to start without a real provider.
+  - [ ] T06.2b `POST /auth/signup`: sign-up-only token plus date of birth; under-18 or unconfirmed is refused and nothing is stored (no `users` row, date of birth never logged); an adult gets a `users` row and a member token; tests.
+  - [ ] T06.2c Adult gate: member routes re-check the stored date of birth and refuse anyone under 18, so no under-18 account can reach other profiles; tests.
 - [ ] **T07 Face check flow.** Depends on T06.
   - [ ] T07.1 Verification vendor interface and mock; `POST /verification/session`.
   - [ ] T07.2 Result handling: pending → verified or failed; failures go to a review queue table.
