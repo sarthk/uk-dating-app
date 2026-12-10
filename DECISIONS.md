@@ -96,3 +96,21 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 Claude adds ideas here instead of building unrequested features.
 
 - **Defence in depth for row-level security (T04):** in hosted environments, connect the API as a non-superuser, non-owner role with `FORCE ROW LEVEL SECURITY` on the member tables, and give system jobs a separate role with its own policies. That way a missed `withUser` fails closed instead of bypassing the policies. Needs a decision about roles in the hosting set-up.
+
+## 2026-12-10 — T07.1 face check session (Claude)
+
+- `POST /verification/session` (member token) calls the verification vendor through `VerificationProvider` (mock only; production refuses to start without a real vendor) and records a `verifications` row with `method = 'face_check'`, the vendor's reference and no result yet. The vendor is sent only our opaque row id, nothing personal. If the vendor fails, nothing is stored and the member gets a fixed 503 message.
+- 409 if already verified. At most 5 sessions per member per hour (429 with `Retry-After`), counted from the new `verifications.created_at` column, because each session is a paid vendor call. The count and insert are not one atomic step, so a burst of parallel requests could overshoot by a few; acceptable as a cost backstop.
+- A session never changes `users.status`: only the result handling in T07.2 will do that.
+
+## 2026-12-10 — T07.2a face check results (Claude)
+
+- `VerificationService.recordResult(verificationId, 'passed' | 'failed')` stores the vendor's result (encrypted, bound to its row) once. Only a session with no result yet is changed, so a repeated or forged delivery cannot flip an earlier answer. A pass sets a `pending` member to `verified` (a suspended member stays suspended); a fail adds a row to the new `verification_reviews` table. All of it is one SQL statement, so a crash cannot leave a result without its follow-up.
+- `verification_reviews` holds ids and a status (`open`, `approved`, `rejected`) only. Row-level security is on with no grant or policy for members, so only server code (and the T22 console) can read it.
+- A failed member stays `pending`, so they stay invisible; they can start another session within the hourly cap while a human reviews the failure. What the reviewer's approval does is T22.3.
+
+## 2026-12-10 — T07.2b and T07.3 vendor result and visibility gate (Claude)
+
+- `POST /verification/result` is the vendor's delivery point. It is not a member route: it needs the `x-verification-secret` header, checked in constant time against `VERIFICATION_VENDOR_SECRET` (dev value in `.env.example` only, refused in production) before the body is read. Body is `{ reference, outcome: 'passed' | 'failed' }` and nothing else (strict schema, so no scores or images). It answers 204 for a new, repeated or unknown reference, so a vendor retry is harmless and references cannot be probed. A real vendor adapter will map its own signature scheme onto this in place of the mock.
+- Visibility is enforced in the database, not in each endpoint: `app_can_see_member(owner)` (security definer, yes or no only) backs two new policies. Another member's profile is readable only if both viewer and owner are `verified`; another member's photo also needs `moderation_status = 'approved'`. A pending, suspended or signed-out viewer sees only their own rows, and a status change takes effect on the next query. `users`, `profile_private` and `verifications` stay owner-only.
+- Blocks (T19) will add a further condition to the same function, so no endpoint can forget it.
