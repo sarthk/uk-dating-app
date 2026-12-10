@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { AuthHasher } from '../src/auth/auth-hasher.js';
+import { SessionTokens } from '../src/auth/session-tokens.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { VendorSecret } from '../src/verification/vendor-secret.js';
 import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
@@ -19,6 +21,10 @@ describe.skipIf(!adminUrl)('POST /verification/result against a real database', 
     testDb = await createTestDatabase();
     pool = new pg.Pool({ connectionString: testDb.url });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AuthHasher)
+      .useValue(new AuthHasher(randomBytes(32).toString('base64'), 'test'))
+      .overrideProvider(SessionTokens)
+      .useValue(new SessionTokens(randomBytes(32).toString('base64'), 'test'))
       .overrideProvider(VendorSecret)
       .useValue(new VendorSecret(secretText, 'test'))
       .overrideProvider(DatabaseService)
