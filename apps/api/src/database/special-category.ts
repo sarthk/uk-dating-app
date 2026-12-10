@@ -99,6 +99,16 @@ export async function getPrivateProfile(
   };
 }
 
+// Encrypted verification result, bound to its row. Used when a result arrives for a session that
+// already has a row.
+export function sealVerificationResult(
+  provider: FieldKeyProvider,
+  verificationId: string,
+  result: string,
+): Buffer {
+  return encryptField(provider, result, fieldContext('verifications', 'result', verificationId));
+}
+
 export async function recordVerification(
   db: Queryable,
   provider: FieldKeyProvider,
@@ -113,7 +123,7 @@ export async function recordVerification(
       verification.userId,
       verification.method,
       verification.vendorRef,
-      encryptField(provider, verification.result, fieldContext('verifications', 'result', id)),
+      sealVerificationResult(provider, id, verification.result),
       verification.checkedAt,
     ],
   );

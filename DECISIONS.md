@@ -102,3 +102,9 @@ Claude adds ideas here instead of building unrequested features.
 - `POST /verification/session` (member token) calls the verification vendor through `VerificationProvider` (mock only; production refuses to start without a real vendor) and records a `verifications` row with `method = 'face_check'`, the vendor's reference and no result yet. The vendor is sent only our opaque row id, nothing personal. If the vendor fails, nothing is stored and the member gets a fixed 503 message.
 - 409 if already verified. At most 5 sessions per member per hour (429 with `Retry-After`), counted from the new `verifications.created_at` column, because each session is a paid vendor call. The count and insert are not one atomic step, so a burst of parallel requests could overshoot by a few; acceptable as a cost backstop.
 - A session never changes `users.status`: only the result handling in T07.2 will do that.
+
+## 2026-12-10 — T07.2a face check results (Claude)
+
+- `VerificationService.recordResult(verificationId, 'passed' | 'failed')` stores the vendor's result (encrypted, bound to its row) once. Only a session with no result yet is changed, so a repeated or forged delivery cannot flip an earlier answer. A pass sets a `pending` member to `verified` (a suspended member stays suspended); a fail adds a row to the new `verification_reviews` table. All of it is one SQL statement, so a crash cannot leave a result without its follow-up.
+- `verification_reviews` holds ids and a status (`open`, `approved`, `rejected`) only. Row-level security is on with no grant or policy for members, so only server code (and the T22 console) can read it.
+- A failed member stays `pending`, so they stay invisible; they can start another session within the hourly cap while a human reviews the failure. What the reviewer's approval does is T22.3.

@@ -1,7 +1,10 @@
+import { EnvFieldKeyProvider, LOCAL_DEV_KEY } from '../crypto/field-encryption.js';
 import { MockVerificationProvider } from './mock-verification-provider.js';
 import { MAX_SESSIONS_PER_HOUR, VerificationService } from './verification.service.js';
 
 type Rows = Record<string, unknown>[];
+
+const keys = new EnvFieldKeyProvider(LOCAL_DEV_KEY, 'test');
 
 function setup(options: { status?: string | null; started?: number; oldest?: Date | null } = {}) {
   const { status = 'pending', started = 0, oldest = null } = options;
@@ -14,7 +17,7 @@ function setup(options: { status?: string | null; started?: number; oldest?: Dat
     return Promise.resolve({ rows: [] });
   });
   const provider = new MockVerificationProvider();
-  return { query, provider, service: new VerificationService({ query }, provider) };
+  return { query, provider, service: new VerificationService({ query }, provider, keys) };
 }
 
 const inserts = (query: ReturnType<typeof setup>['query']) =>
@@ -71,5 +74,38 @@ describe('VerificationService.startSession', () => {
     provider.failNext(true);
     await expect(service.startSession('user-1')).rejects.toThrow();
     expect(inserts(query)).toHaveLength(0);
+  });
+});
+
+describe('VerificationService.recordResult', () => {
+  const recorded = (count: number) => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ recorded: count }] });
+    return {
+      query,
+      service: new VerificationService({ query }, new MockVerificationProvider(), keys),
+    };
+  };
+
+  it('stores the result encrypted, never as plain text, in one statement', async () => {
+    const { service, query } = recorded(1);
+    await expect(service.recordResult('row-1', 'passed')).resolves.toBe(true);
+    expect(query).toHaveBeenCalledTimes(1);
+    const values = query.mock.calls[0]?.[1] as unknown[];
+    expect(values[0]).toBe('row-1');
+    expect(Buffer.isBuffer(values[1])).toBe(true);
+    expect((values[1] as Buffer).toString('utf8')).not.toContain('passed');
+    expect(values[2]).toBe('face_check');
+    expect(values[3]).toBe(true);
+  });
+
+  it('marks a failed check so it is queued for review rather than verifying anyone', async () => {
+    const { service, query } = recorded(1);
+    await service.recordResult('row-1', 'failed');
+    expect((query.mock.calls[0]?.[1] as unknown[])[3]).toBe(false);
+  });
+
+  it('says nothing was recorded when the session is unknown or already has a result', async () => {
+    const { service } = recorded(0);
+    await expect(service.recordResult('row-1', 'passed')).resolves.toBe(false);
   });
 });

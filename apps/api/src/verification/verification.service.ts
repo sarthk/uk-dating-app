@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Queryable } from '../database/special-category.js';
+import type { FieldKeyProvider } from '../crypto/field-encryption.js';
+import { type Queryable, sealVerificationResult } from '../database/special-category.js';
 import type { VerificationProvider } from './verification-provider.js';
 
 export const FACE_CHECK_METHOD = 'face_check';
@@ -13,12 +14,15 @@ export type StartSessionResult =
   | { outcome: 'rate_limited'; retryAfterSeconds: number }
   | { outcome: 'no_such_member' };
 
-// Starts face checks. Runs on the server's own connection because members cannot write to
+export type VerificationOutcome = 'passed' | 'failed';
+
+// Starts face checks and records their results. Runs on the server's own connection because members cannot write to
 // `verifications` (nobody can verify themselves); the caller has already proved who the member is.
 export class VerificationService {
   constructor(
     private readonly db: Queryable,
     private readonly provider: VerificationProvider,
+    private readonly keys: FieldKeyProvider,
   ) {}
 
   async startSession(userId: string): Promise<StartSessionResult> {
@@ -56,5 +60,40 @@ export class VerificationService {
       sessionUrl: session.sessionUrl,
       expiresInSeconds: session.expiresInSeconds,
     };
+  }
+
+  // Stores the vendor's result for a session, once. Only a session that has no result yet is
+  // changed, so a repeated or forged delivery cannot flip an earlier answer. A pass makes a pending
+  // member verified (a suspended member stays suspended); a fail adds the check to the review
+  // queue. It is one statement, so a crash cannot leave a result without its follow-up.
+  // Returns false when there was nothing to record.
+  async recordResult(verificationId: string, outcome: VerificationOutcome): Promise<boolean> {
+    const passed = outcome === 'passed';
+    const { rows } = await this.db.query<{ recorded: number }>(
+      `WITH recorded AS (
+         UPDATE verifications
+            SET result_encrypted = $2, checked_at = now()
+          WHERE id = $1 AND method = $3 AND result_encrypted IS NULL
+          RETURNING id, user_id
+       ),
+       verified AS (
+         UPDATE users SET status = 'verified'
+          WHERE $4::boolean AND status = 'pending' AND id IN (SELECT user_id FROM recorded)
+          RETURNING id
+       ),
+       queued AS (
+         INSERT INTO verification_reviews (verification_id, user_id)
+         SELECT id, user_id FROM recorded WHERE NOT $4::boolean
+         RETURNING id
+       )
+       SELECT (SELECT count(*) FROM recorded)::int AS recorded`,
+      [
+        verificationId,
+        sealVerificationResult(this.keys, verificationId, outcome),
+        FACE_CHECK_METHOD,
+        passed,
+      ],
+    );
+    return (rows[0]?.recorded ?? 0) > 0;
   }
 }
