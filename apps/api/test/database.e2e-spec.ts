@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { runMigrations } from '../src/database/migrate.js';
+import { AuthHasher, LOCAL_DEV_AUTH_HASH_KEY } from '../src/auth/auth-hasher.js';
+import { EnvFieldKeyProvider, LOCAL_DEV_KEY } from '../src/crypto/field-encryption.js';
 import { seedDatabase } from '../src/database/seed.js';
+import { getVerificationResult } from '../src/database/special-category.js';
 
 // Needs a Postgres server with PostGIS. Set DATABASE_URL to run it (CI does; see .env.example).
 const adminUrl = process.env.DATABASE_URL;
@@ -130,7 +133,9 @@ describe.skipIf(!adminUrl)('database schema', () => {
   });
 
   it('seeds 50 fake Leeds users that satisfy every constraint, and deleting a user removes their data', async () => {
-    await expect(seedDatabase(db)).resolves.toBe(50);
+    const hasher = new AuthHasher(LOCAL_DEV_AUTH_HASH_KEY, 'test');
+    const keyProvider = new EnvFieldKeyProvider(LOCAL_DEV_KEY, 'test');
+    await expect(seedDatabase(db, 50, { hasher, keyProvider })).resolves.toBe(50);
 
     const { rows } = await db.query(
       `SELECT
@@ -140,6 +145,24 @@ describe.skipIf(!adminUrl)('database schema', () => {
          (SELECT count(*) FROM photos WHERE moderation_status = 'rejected')::int AS rejected`,
     );
     expect(rows[0]).toEqual({ users: 50, profiles: 50, preferences: 50, rejected: 0 });
+
+    // Seeded numbers sign in as the existing members, and verified members have an encrypted result.
+    const { rows: signIn } = await db.query<{ id: string }>(
+      'SELECT id FROM users WHERE phone_hash = $1',
+      [hasher.phoneHash('+447700900001')],
+    );
+    expect(signIn).toHaveLength(1);
+    const { rows: missing } = await db.query(
+      `SELECT count(*)::int AS n FROM verifications WHERE result_encrypted IS NULL`,
+    );
+    expect(missing[0]?.n).toBe(0);
+    const { rows: verification } = await db.query<{ id: string }>(
+      'SELECT id FROM verifications WHERE user_id = $1',
+      [signIn[0]?.id],
+    );
+    await expect(
+      getVerificationResult(db, keyProvider, verification[0]?.id as string),
+    ).resolves.toBe('passed');
 
     await db.query("DELETE FROM users WHERE id = '00000000-0000-4000-8000-000000000001'");
     const { rows: left } = await db.query(
