@@ -237,4 +237,78 @@ describe.skipIf(!adminUrl)('OtpService.verifyCode', () => {
   it('answers the same way when nothing was ever requested', async () => {
     expect(await service.verifyCode(PHONE, '123456')).toEqual({ verified: false });
   });
+
+  describe('with parallel requests', () => {
+    let pool: pg.Pool;
+    let parallel: OtpService;
+
+    beforeEach(() => {
+      pool = new pg.Pool({ connectionString: testDb.url, max: 10 });
+      parallel = new OtpService(pool, hasher, sms, () => now);
+    });
+
+    afterEach(async () => {
+      await pool.end();
+    });
+
+    // Holds the row lock while the requests queue up behind it, so they really do overlap.
+    const runWhileRowLocked = async <T>(requests: () => Promise<T>[]): Promise<T[]> => {
+      const locker = await pool.connect();
+      try {
+        await locker.query('BEGIN');
+        await locker.query('SELECT id FROM otp_challenges FOR UPDATE');
+        const pending = Promise.all(requests());
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await locker.query('COMMIT');
+        return await pending;
+      } finally {
+        locker.release();
+      }
+    };
+
+    it('lets only one of many overlapping correct submissions in', async () => {
+      await parallel.requestCode(PHONE);
+      const code = codeSentTo(PHONE);
+
+      const results = await runWhileRowLocked(() =>
+        Array.from({ length: 8 }, () => parallel.verifyCode(PHONE, code)),
+      );
+
+      expect(results.filter((result) => result.verified)).toHaveLength(1);
+    });
+
+    it('does not allow more guesses than the limit when guesses overlap', async () => {
+      await parallel.requestCode(PHONE);
+      const wrong = wrongCodeFor(codeSentTo(PHONE));
+
+      await runWhileRowLocked(() =>
+        Array.from({ length: 8 }, () => parallel.verifyCode(PHONE, wrong)),
+      );
+
+      const { rows } = await testDb.client.query('SELECT attempts FROM otp_challenges');
+      expect(rows[0]?.attempts).toBe(OTP_MAX_ATTEMPTS);
+    });
+  });
+
+  it('accepts the right code on the last allowed attempt', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+    for (let attempt = 0; attempt < OTP_MAX_ATTEMPTS - 1; attempt += 1) {
+      await service.verifyCode(PHONE, wrongCodeFor(code));
+    }
+
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(true);
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(false);
+  });
+
+  it('never stores the number or the code in plain text', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+    await service.verifyCode(PHONE, code);
+
+    const { rows } = await testDb.client.query('SELECT * FROM otp_challenges');
+    const stored = JSON.stringify(rows);
+    expect(stored).not.toContain('7700900123');
+    expect(stored).not.toContain(code);
+  });
 });
