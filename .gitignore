@@ -1,11 +1,17 @@
 node_modules/
+dist/
+build/
+coverage/
+.next/
+.expo/
+expo-env.d.ts
+next-env.d.ts
+*.tsbuildinfo
+.turbo/
+.DS_Store
+*.log
+
+# Never commit real environment files (CLAUDE.md hard rule). Use .env.example.
 .env
 .env.*
 !.env.example
-dist/
-build/
-.expo/
-.next/
-coverage/
-*.log
-.DS_Store
