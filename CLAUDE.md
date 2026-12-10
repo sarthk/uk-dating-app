@@ -2,6 +2,8 @@
 
 This repo is built by two scheduled Claude Code tasks: a **builder** that writes code and opens pull requests, and a **reviewer** that checks each pull request and merges it if it passes. The owner (Sarthak) wants minimal involvement: he steps in only for PRs labelled `needs-owner` and backlog tasks marked blocked. Read this file, `docs/spec.md`, `BACKLOG.md` and `DECISIONS.md` at the start of every session.
 
+GitHub access from Claude Code sessions is REST only: use `gh api repos/sarthk/uk-dating-app/...` (pulls, issues/comments, labels, commits/status, check-runs). `gh pr ...` and other GraphQL-based commands fail. Open a PR with `gh api repos/sarthk/uk-dating-app/pulls -f title=... -f head=<branch> -f base=main -f body=...`.
+
 All bots post on GitHub as the owner's account, so review comments written by the reviewer start with `Reviewer:`. Comments that do not start with `Reviewer:` or `Builder:` are from the owner and always take priority.
 
 ## How each builder run works
@@ -27,7 +29,7 @@ The reviewer did not write the code and must review it as a sceptical outsider.
    2. Read the whole diff against: the task's acceptance criteria in `BACKLOG.md` and `docs/spec.md`; the design principles in spec §2; every hard rule below; security (input validation, auth checks, blocks and visibility enforced, no secrets, no personal data in logs, special category data encrypted and access-controlled); test quality (tests actually exercise the acceptance criteria).
    3. **Escalate instead of merging** — add label `needs-owner` and a `Reviewer:` comment explaining why — if the PR: edits the "Hard rules" or "How each reviewer run works" sections of this file; removes or weakens CI, lint rules or tests; adds real credentials or wires a real vendor; changes the product principles; or needs a product decision.
    4. If anything else needs fixing → comment `Reviewer: changes requested` with a numbered list and move on.
-   5. If everything passes → comment `Reviewer: approved` with a two-line summary, then squash-merge with `gh pr merge <n> --squash --delete-branch --repo sarthk/uk-dating-app`.
+   5. If everything passes → comment `Reviewer: approved` with a two-line summary, then squash-merge with `gh api -X PUT repos/sarthk/uk-dating-app/pulls/<n>/merge -f merge_method=squash` and delete the branch with `gh api -X DELETE repos/sarthk/uk-dating-app/git/refs/heads/<branch>`.
 3. Never push code to a PR branch or to `main`; the reviewer only comments, labels and merges.
 
 ## Hard rules
