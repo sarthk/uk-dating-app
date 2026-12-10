@@ -6,6 +6,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
+import { SessionTokenService } from '../src/auth/session-token.service.js';
 import { MockSmsProvider } from '../src/auth/sms/mock-sms-provider.js';
 import { SMS_PROVIDER } from '../src/auth/sms/sms-provider.js';
 import { DatabaseService } from '../src/database/database.service.js';
@@ -24,6 +25,8 @@ describe.skipIf(!adminUrl)('POST /auth/otp against a real database', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(AuthHasher)
       .useValue(hasher)
+      .overrideProvider(SessionTokenService)
+      .useValue(new SessionTokenService(randomBytes(32).toString('base64'), 'test'))
       .overrideProvider(SMS_PROVIDER)
       .useValue(sms)
       .overrideProvider(DatabaseService)

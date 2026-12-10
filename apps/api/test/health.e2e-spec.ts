@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
+import { SessionTokenService } from '../src/auth/session-token.service.js';
 
 describe('GET /health', () => {
   let app: INestApplication;
@@ -13,6 +14,8 @@ describe('GET /health', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(AuthHasher)
       .useValue(new AuthHasher(randomBytes(32).toString('base64'), 'test'))
+      .overrideProvider(SessionTokenService)
+      .useValue(new SessionTokenService(randomBytes(32).toString('base64'), 'test'))
       .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
