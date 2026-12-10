@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
-import { OTP_TTL_SECONDS, OtpService } from '../src/auth/otp.service.js';
+import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, OtpService } from '../src/auth/otp.service.js';
 import { MockSmsProvider } from '../src/auth/sms/mock-sms-provider.js';
 import type { SmsProvider } from '../src/auth/sms/sms-provider.js';
 import { withUser } from '../src/database/with-user.js';
@@ -123,5 +123,118 @@ describe.skipIf(!adminUrl)('OtpService.requestCode', () => {
     } finally {
       await pool.end();
     }
+  });
+});
+
+describe.skipIf(!adminUrl)('OtpService.verifyCode', () => {
+  const hasher = new AuthHasher(randomBytes(32).toString('base64'), 'test');
+  let testDb: TestDatabase;
+  let sms: MockSmsProvider;
+  let now = NOW;
+  let service: OtpService;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+  });
+
+  afterAll(async () => {
+    await testDb.drop();
+  });
+
+  beforeEach(async () => {
+    await testDb.client.query('TRUNCATE otp_challenges');
+    sms = new MockSmsProvider();
+    now = NOW;
+    service = new OtpService(testDb.client, hasher, sms, () => now);
+  });
+
+  const codeSentTo = (phone: string): string =>
+    (/\b(\d{6})\b/.exec(sms.lastTo(phone)?.body ?? '') as RegExpExecArray)[1] as string;
+  const wrongCodeFor = (code: string): string => (code === '000000' ? '000001' : '000000');
+
+  it('accepts the code that was sent and returns the phone hash', async () => {
+    await service.requestCode(PHONE);
+
+    const result = await service.verifyCode(PHONE, codeSentTo(PHONE));
+
+    expect(result).toEqual({ verified: true, phoneHash: hasher.phoneHash(PHONE) });
+  });
+
+  it('cannot use the same code twice', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(true);
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(false);
+  });
+
+  it('only lets one of two simultaneous requests use a code', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+
+    const results = await Promise.all([
+      service.verifyCode(PHONE, code),
+      service.verifyCode(PHONE, code),
+    ]);
+
+    expect(results.filter((result) => result.verified)).toHaveLength(1);
+  });
+
+  it('rejects a wrong code and counts the attempt', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+
+    expect((await service.verifyCode(PHONE, wrongCodeFor(code))).verified).toBe(false);
+    const { rows } = await testDb.client.query('SELECT attempts, closed_at FROM otp_challenges');
+    expect(rows[0]?.attempts).toBe(1);
+    expect(rows[0]?.closed_at).toBeNull();
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(true);
+  });
+
+  it('locks the code after too many wrong attempts, even for the right code', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+
+    for (let attempt = 0; attempt < OTP_MAX_ATTEMPTS; attempt += 1) {
+      expect((await service.verifyCode(PHONE, wrongCodeFor(code))).verified).toBe(false);
+    }
+
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(false);
+    const { rows } = await testDb.client.query('SELECT attempts, closed_at FROM otp_challenges');
+    expect(rows[0]?.attempts).toBe(OTP_MAX_ATTEMPTS);
+    expect(rows[0]?.closed_at).not.toBeNull();
+  });
+
+  it('rejects an expired code, and accepts it up to the last second', async () => {
+    await service.requestCode(PHONE);
+    const code = codeSentTo(PHONE);
+
+    now = new Date(NOW.getTime() + OTP_TTL_SECONDS * 1000);
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(false);
+    now = new Date(NOW.getTime() + OTP_TTL_SECONDS * 1000 - 1000);
+    expect((await service.verifyCode(PHONE, code)).verified).toBe(true);
+  });
+
+  it('rejects an older code once a newer one has been sent', async () => {
+    await service.requestCode(PHONE);
+    const oldCode = codeSentTo(PHONE);
+    now = new Date(NOW.getTime() + 1000);
+    await service.requestCode(PHONE);
+    const newCode = codeSentTo(PHONE);
+
+    if (oldCode !== newCode) {
+      expect((await service.verifyCode(PHONE, oldCode)).verified).toBe(false);
+    }
+    expect((await service.verifyCode(PHONE, newCode)).verified).toBe(true);
+  });
+
+  it('does not accept a code sent to a different number', async () => {
+    await service.requestCode(PHONE);
+
+    expect((await service.verifyCode('+447700900125', codeSentTo(PHONE))).verified).toBe(false);
+  });
+
+  it('answers the same way when nothing was ever requested', async () => {
+    expect(await service.verifyCode(PHONE, '123456')).toEqual({ verified: false });
   });
 });

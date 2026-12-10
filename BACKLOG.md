@@ -20,6 +20,10 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T05.2a UK mobile number normalisation to E.164 as a pure function in `packages/shared`, with tests.
   - [x] T05.2b `otp_challenges` table and an OTP service: keyed phone hash, 6-digit code, hashed code and expiry stored, code sent through the SMS provider; tests.
   - [x] T05.2c `POST /auth/otp` endpoint with input validation; end-to-end test.
+  - [x] T05.3a `OtpService.verifyCode`: checks the code against the newest open challenge, honours expiry, allows at most 5 wrong attempts, closes the challenge on success; tests.
+  - [x] T05.3b Session tokens: HS256 JWT issue and verify helper (key from env, dev key in `.env.example` only, refused in production, short expiry); unit tests.
+  - [ ] T05.3c `POST /auth/verify`: returns a session token for an existing member, or a sign-up-only token for a new number (no `users` row until the date of birth is known in T06); tests.
+  - [ ] T05.3d Auth guard and `@CurrentUser()` decorator; sign-up-only tokens rejected on member routes; tests.
   - [x] T05.3a Verify a code: `OtpService.verifyCode` with a 5-attempt limit per code, single use and expiry, safe under concurrent requests; tests.
   - [x] T05.3b1 Session tokens: `SessionTokenService` (`jose`, HS256, 7 days, `JWT_SECRET` configured like the other keys) issues and checks tokens; tests.
   - [ ] T05.3b2 Sign in: find or create the user (date of birth becomes optional until T06) and `POST /auth/otp/verify` returning a token; tests.
