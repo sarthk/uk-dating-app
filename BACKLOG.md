@@ -16,7 +16,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 ## Phase 2 — Getting in
 
 - [ ] **T05 Phone OTP auth.** Depends on T03.
-  - [ ] T05.1 SMS provider interface and mock.
+  - [x] T05.1 SMS provider interface and mock.
   - [ ] T05.2 `POST /auth/otp` request: hashed code with expiry stored.
   - [ ] T05.3 Verify code, issue JWT session, auth guard.
   - [ ] T05.4 Rate limiting and abuse-case tests.
