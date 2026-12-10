@@ -1,6 +1,6 @@
 # Backlog
 
-Work top to bottom. One task per pull request. Tick a task (`[x]`) in the same PR that completes it and add the PR link. Mark `[blocked: reason]` if stuck. The owner may reorder this list at any time; the order here wins.
+Work top to bottom. One task (T-number) per pull request. From T04 on, each task is split into small steps of about 5–10 minutes' work (roughly 50–150 changed lines). A builder run does at most two steps, ticking each step on the task's branch as it finishes and pushing straight away, so a run cut off by usage limits loses at most one step. When every step of a task is ticked, tick the task, add the PR link and mark the PR ready for review. If a step turns out bigger than about 10 minutes, split it into smaller steps here and do only the first. Mark `[blocked: reason]` if stuck. The owner may reorder this list at any time; the order here wins.
 
 ## Phase 1 — Foundations
 
@@ -8,50 +8,126 @@ Work top to bottom. One task per pull request. Tick a task (`[x]`) in the same P
 - [x] **T02 CI.** GitHub Actions workflow running install, lint, typecheck and tests on every pull request. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/3
 - [x] **T03 Local database.** Postgres + PostGIS via Docker Compose (and Supabase CLI config if simpler), migration tooling, first migration for `users`, `profiles`, `photos`, `verifications`, `preferences`. Seed script with 50 fake Leeds users. Depends on T01. PR: https://github.com/sarthk/uk-dating-app/pull/4
 - [ ] **T04 Encryption and RLS.** Column encryption for gender, orientation and verification result; row-level security policies; tests that one user cannot read another's private fields. Depends on T03.
+  - [ ] T04.1 Encryption helper (AES-GCM, key from env, dev key in `.env.example` only) with unit tests.
+  - [ ] T04.2 Encrypt gender, orientation and verification result columns; tests.
+  - [ ] T04.3 Row-level security policies for profiles and preferences; tests that one user cannot read another's private fields.
 
 ## Phase 2 — Getting in
 
-- [ ] **T05 Phone OTP auth.** `POST /auth/otp` request and verify, JWT sessions, SMS provider interface with mock. Rate limiting. Depends on T03.
-- [ ] **T06 18+ age check.** Date-of-birth gate in onboarding and API; under-18 accounts can never reach other profiles. Age-assurance vendor interface with mock. Depends on T05.
-- [ ] **T07 Face check flow.** `POST /verification/session`, verification vendor interface with mock, user status pending → verified, human review queue for failures, visibility gated on verified status. Depends on T06.
-- [ ] **T08 Mobile onboarding screens.** Phone, code, date of birth, face check (mock camera step), consent screens for special category data. Accessible. Depends on T05–T07.
+- [ ] **T05 Phone OTP auth.** Depends on T03.
+  - [ ] T05.1 SMS provider interface and mock.
+  - [ ] T05.2 `POST /auth/otp` request: hashed code with expiry stored.
+  - [ ] T05.3 Verify code, issue JWT session, auth guard.
+  - [ ] T05.4 Rate limiting and abuse-case tests.
+- [ ] **T06 18+ age check.** Depends on T05.
+  - [ ] T06.1 Pure 18+ date-of-birth rule in `packages/shared` with tests.
+  - [ ] T06.2 API gate: under-18 accounts never reach other profiles; age-assurance interface and mock.
+- [ ] **T07 Face check flow.** Depends on T06.
+  - [ ] T07.1 Verification vendor interface and mock; `POST /verification/session`.
+  - [ ] T07.2 Result handling: pending → verified or failed; failures go to a review queue table.
+  - [ ] T07.3 Visibility gate: only verified users appear in any profile query; tests.
+- [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
+  - [ ] T08.1 Navigation skeleton, phone number and code screens against the API.
+  - [ ] T08.2 Date-of-birth screen and consent screens for special category data.
+  - [ ] T08.3 Face check screen (mock camera step); accessibility label tests.
 
 ## Phase 3 — Profiles and matching
 
-- [ ] **T09 Profile API and screens.** Profile CRUD, prompts, relationship goal required, interests, availability, per-field visibility. Depends on T08.
-- [ ] **T10 Photos.** Upload 3–6 photos, storage interface (local mock), moderation interface with mock (including AI-generated score), rejected photos never served. Depends on T09.
-- [ ] **T11 Preferences.** Age range, distance, goals, two dealbreakers. Depends on T09.
-- [ ] **T12 Matching rules (shared package).** Pure functions that build a daily set of 6–10 candidates with a plain-English reason each; respects preferences, blocks, verification, distance; never uses payment status. Thorough unit tests. Depends on T11.
-- [ ] **T13 Daily batch job.** BullMQ job writing `daily_batches`; `GET /matches/daily`; mobile "Today" screen with reason on each card. Depends on T12.
-- [ ] **T14 Likes and who-liked-you.** `POST /likes` with optional comment, daily cap (default 15, config), `GET /likes/incoming` free; mutual like creates a match. Depends on T13.
+- [ ] **T09 Profile API and screens.** Depends on T08.
+  - [ ] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
+  - [ ] T09.2 Prompts, interests and availability fields.
+  - [ ] T09.3 Per-field visibility settings.
+  - [ ] T09.4 Mobile profile editor screen.
+- [ ] **T10 Photos.** Depends on T09.
+  - [ ] T10.1 Storage interface with local mock; `POST /photos`.
+  - [ ] T10.2 Moderation interface and mock (including AI-generated score); rejected photos never served.
+  - [ ] T10.3 Mobile photo picker for 3–6 photos.
+- [ ] **T11 Preferences.** Depends on T09.
+  - [ ] T11.1 Preferences API: age range, distance, goals, two dealbreakers.
+  - [ ] T11.2 Mobile preferences screen.
+- [ ] **T12 Matching rules (shared package).** Depends on T11.
+  - [ ] T12.1 Candidate filter: verified only, preferences, distance, blocks; tests.
+  - [ ] T12.2 Scoring and picking 6–10 candidates; payment status never used; tests.
+  - [ ] T12.3 Plain-English reason for each candidate; tests.
+- [ ] **T13 Daily batch job.** Depends on T12.
+  - [ ] T13.1 `daily_batches` table and BullMQ job.
+  - [ ] T13.2 `GET /matches/daily`.
+  - [ ] T13.3 Mobile "Today" screen with a reason on each card.
+- [ ] **T14 Likes and who-liked-you.** Depends on T13.
+  - [ ] T14.1 `likes` table; `POST /likes` with optional comment and daily cap (default 15, config).
+  - [ ] T14.2 `GET /likes/incoming`, free.
+  - [ ] T14.3 Mutual like creates a match; tests.
+  - [ ] T14.4 Mobile likes screen.
 
 ## Phase 4 — From match to date
 
-- [ ] **T15 Matches and 7-day window.** Match states, `expires_at`, one extension, reminders on day 3 and day 6, planned dates never expire. Job + tests. Depends on T14.
-- [ ] **T16 Chat.** WebSocket gateway, messages table, pagination, read receipts, mobile chat screen. Depends on T15.
-- [ ] **T17 Graceful close.** `POST /matches/{id}/close` with polite pre-written messages; receiver sees the message. Depends on T16.
-- [ ] **T18 Plan-a-date.** Prompt after 5 messages each, shared availability, two suggested venues (seeded Leeds venue list), one-tap invite, accept creates `.ics` for both, 3 taps max. Depends on T16.
+- [ ] **T15 Matches and 7-day window.** Depends on T14.
+  - [ ] T15.1 Match states, `expires_at` and one extension as pure functions with tests.
+  - [ ] T15.2 Expiry and reminder job (day 3 and day 6); planned dates never expire.
+- [ ] **T16 Chat.** Depends on T15.
+  - [ ] T16.1 `messages` table and paginated `GET /matches/{id}/messages`.
+  - [ ] T16.2 WebSocket gateway: send, receive, read receipts.
+  - [ ] T16.3 Mobile chat screen.
+- [ ] **T17 Graceful close.** Depends on T16.
+  - [ ] T17.1 `POST /matches/{id}/close` with polite pre-written messages.
+  - [ ] T17.2 Mobile close flow; receiver sees the message.
+- [ ] **T18 Plan-a-date.** Depends on T16.
+  - [ ] T18.1 Seeded Leeds venue list and venue suggestion function.
+  - [ ] T18.2 Date plan API: propose and accept; `.ics` for both.
+  - [ ] T18.3 Plan-a-date prompt after 5 messages each.
+  - [ ] T18.4 Mobile date planner, 3 taps maximum.
 
 ## Phase 5 — Safety
 
-- [ ] **T19 Block and report.** `POST /blocks`, `POST /reports` (in-app and offline incidents), instant hide for reporter, blocks enforced in every query. Depends on T16.
-- [ ] **T20 Scam and abuse shield.** Rule engine in `packages/shared` flagging money, crypto, gift cards, bank details, moving to WhatsApp/Telegram, plus abusive language nudges; flags stored on messages; receiver warning in UI. Depends on T16.
-- [ ] **T21 Safety centre.** Share date plan with a friend (expiring link), check-in reminder during the date, signposting to UK support services. Depends on T18.
-- [ ] **T22 Moderation console.** Next.js admin: staff login, report queue, verification review queue, photo review, ban/suspend with audit log (`moderation_actions`). Depends on T19, T07.
+- [ ] **T19 Block and report.** Depends on T16.
+  - [ ] T19.1 `blocks` table and `POST /blocks`; blocks enforced in every query.
+  - [ ] T19.2 `reports` table and `POST /reports` (in-app and offline incidents); reporter stops seeing the user at once.
+  - [ ] T19.3 Mobile block and report screens.
+- [ ] **T20 Scam and abuse shield.** Depends on T16.
+  - [ ] T20.1 Scam rules in `packages/shared` (money, crypto, gift cards, bank details, moving to WhatsApp or Telegram); tests.
+  - [ ] T20.2 Abusive-language nudge rules; tests.
+  - [ ] T20.3 Flags stored on messages; receiver warning in the mobile chat.
+- [ ] **T21 Safety centre.** Depends on T18.
+  - [ ] T21.1 Share a date plan with a friend through an expiring link.
+  - [ ] T21.2 Check-in reminder during the date.
+  - [ ] T21.3 Mobile safety centre screen with UK support services.
+- [ ] **T22 Moderation console.** Depends on T19, T07.
+  - [ ] T22.1 Admin staff login (mock) and layout.
+  - [ ] T22.2 Report queue.
+  - [ ] T22.3 Verification review queue.
+  - [ ] T22.4 Photo review, ban and suspend, with `moderation_actions` audit log.
 
 ## Phase 6 — Privacy and quality
 
-- [ ] **T23 Data export and deletion.** `GET /me/export`, `DELETE /me`, 30-day message erasure job, reports retained. Depends on T19.
-- [ ] **T24 Post-date feedback and metrics events.** Two-question feedback; analytics interface with mock emitting the success-metric events in `docs/spec.md` §10. Depends on T18.
-- [ ] **T25 Accessibility and performance pass.** Screen-reader labels audit, dynamic type, cold-start check; fix issues found. Depends on T18.
-- [ ] **T26 End-to-end happy path test.** Two seeded users: sign up, verify, match, chat, plan a date, close. Depends on T18–T21.
+- [ ] **T23 Data export and deletion.** Depends on T19.
+  - [ ] T23.1 `GET /me/export`.
+  - [ ] T23.2 `DELETE /me` and 30-day message erasure job; reports retained.
+- [ ] **T24 Post-date feedback and metrics events.** Depends on T18.
+  - [ ] T24.1 Two-question post-date feedback API and mobile screen.
+  - [ ] T24.2 Analytics interface and mock emitting the events in `docs/spec.md` §10.
+- [ ] **T25 Accessibility and performance pass.** Depends on T18.
+  - [ ] T25.1 Screen-reader labels and dynamic type audit; fix issues found.
+  - [ ] T25.2 Cold-start check; fix issues found.
+- [ ] **T26 End-to-end happy path test.** Depends on T18–T21.
+  - [ ] T26.1 API-level test: two seeded users sign up, verify, match, chat, plan a date, close.
+  - [ ] T26.2 Mobile flow test for the same path.
 
 ## Phase 7 — P1 features (after beta-critical work)
 
-- [ ] **T27 Events and tickets.** Events list, verified-only booking, Stripe test mode behind interface, post-event 48 h matching. Depends on T26.
+- [ ] **T27 Events and tickets.** Depends on T26.
+  - [ ] T27.1 `events` and `tickets` tables; events list API.
+  - [ ] T27.2 Verified-only booking with Stripe test mode behind an interface.
+  - [ ] T27.3 Post-event 48-hour matching.
+  - [ ] T27.4 Mobile events screens.
 - [ ] **T28 Double-date mode.** Depends on T27.
-- [ ] **T29 Reliability badge.** 30-day reply/close rate; never purchasable. Depends on T17.
-- [ ] **T30 Plus subscription.** RevenueCat sandbox behind interface; convenience features only (filters, incognito, rematch). Depends on T26.
+  - [ ] T28.1 Pair a friend and pair-to-pair matching API.
+  - [ ] T28.2 Mobile double-date screens.
+- [ ] **T29 Reliability badge.** Depends on T17.
+  - [ ] T29.1 30-day reply/close rate function; never purchasable.
+  - [ ] T29.2 Badge on profile cards.
+- [ ] **T30 Plus subscription.** Depends on T26.
+  - [ ] T30.1 RevenueCat sandbox interface and mock.
+  - [ ] T30.2 Plus convenience features (filters, incognito, rematch) behind the subscription flag.
 
 ## Owner-only tasks (Claude does not do these)
 

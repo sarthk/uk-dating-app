@@ -28,6 +28,11 @@ Newest first. Each entry: date, decision, reason, who decided (owner or Claude).
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
 
+## 2026-12-10 — Small steps and checkpoints (owner)
+
+- Tasks from T03 on are split into steps of about 5–10 minutes. Each builder run does at most two steps and pushes after each, working on a draft PR that becomes ready for review when the task is done. A run cut off by usage limits loses at most one step.
+- Builder and reviewer each run every 2 hours, alternating, around the clock.
+
 ## 2026-12-10 — Reviewer task and low usage (owner)
 
 - Owner wants minimal involvement and low Claude usage. A separate scheduled reviewer task reviews builder PRs and marks them approved or requests changes; the builder fixes requested changes; the owner only merges approved PRs (Claude does not merge).
