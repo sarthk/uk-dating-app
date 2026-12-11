@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { VerificationApiError } from '../src/api/verification-client';
 import { useVerificationClient } from '../src/api/verification-client-context';
-import { getConsent } from '../src/auth/consent';
+import { clearConsent, getConsent } from '../src/auth/consent';
 import { getSession, setSession } from '../src/auth/session';
 
 type Step = 'intro' | 'camera' | 'submitted';
@@ -81,6 +81,12 @@ export default function FaceCheckScreen() {
     } catch (caught) {
       if (caught instanceof VerificationApiError && caught.kind === 'session_expired') {
         setSession(null);
+      }
+      if (caught instanceof VerificationApiError && caught.kind === 'consent_required') {
+        // The server has no current consent on record, so the local copy is out of date.
+        clearConsent();
+        router.replace('/consent');
+        return;
       }
       setError(caught instanceof VerificationApiError ? caught.message : GENERIC_ERROR);
     } finally {

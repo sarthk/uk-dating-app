@@ -6,8 +6,15 @@ type Rows = Record<string, unknown>[];
 
 const keys = new EnvFieldKeyProvider(LOCAL_DEV_KEY, 'test');
 
-function setup(options: { status?: string | null; started?: number; oldest?: Date | null } = {}) {
-  const { status = 'pending', started = 0, oldest = null } = options;
+function setup(
+  options: {
+    status?: string | null;
+    started?: number;
+    oldest?: Date | null;
+    consent?: boolean;
+  } = {},
+) {
+  const { status = 'pending', started = 0, oldest = null, consent = true } = options;
   const query = vi.fn().mockImplementation((text: string): Promise<{ rows: Rows }> => {
     if (text.includes('FROM users')) {
       return Promise.resolve({ rows: status === null ? [] : [{ status }] });
@@ -17,7 +24,13 @@ function setup(options: { status?: string | null; started?: number; oldest?: Dat
     return Promise.resolve({ rows: [] });
   });
   const provider = new MockVerificationProvider();
-  return { query, provider, service: new VerificationService({ query }, provider, keys) };
+  const hasConsent = vi.fn().mockResolvedValue(consent);
+  return {
+    query,
+    provider,
+    hasConsent,
+    service: new VerificationService({ query }, provider, keys, { hasConsent }),
+  };
 }
 
 const inserts = (query: ReturnType<typeof setup>['query']) =>
@@ -40,6 +53,15 @@ describe('VerificationService.startSession', () => {
     const result = await service.startSession('user-1');
     const rowId = (inserts(query)[0]?.[1] as unknown[])[0] as string;
     expect(result.outcome === 'started' && result.sessionUrl).toContain(`ref=${rowId}`);
+  });
+
+  it('refuses without a current face-check consent, calls no vendor and stores nothing', async () => {
+    const { service, query, provider, hasConsent } = setup({ consent: false });
+    const createSession = vi.spyOn(provider, 'createSession');
+    await expect(service.startSession('user-1')).resolves.toEqual({ outcome: 'consent_required' });
+    expect(hasConsent).toHaveBeenCalledWith('user-1', 'face_check');
+    expect(createSession).not.toHaveBeenCalled();
+    expect(inserts(query)).toHaveLength(0);
   });
 
   it('refuses someone who is already verified and calls no vendor', async () => {
@@ -82,7 +104,9 @@ describe('VerificationService.recordResult', () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ recorded: count }] });
     return {
       query,
-      service: new VerificationService({ query }, new MockVerificationProvider(), keys),
+      service: new VerificationService({ query }, new MockVerificationProvider(), keys, {
+        hasConsent: vi.fn().mockResolvedValue(true),
+      }),
     };
   };
 

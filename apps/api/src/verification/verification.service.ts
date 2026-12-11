@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ConsentService } from '../consent/consent.service.js';
 import type { FieldKeyProvider } from '../crypto/field-encryption.js';
 import { type Queryable, sealVerificationResult } from '../database/special-category.js';
 import type { VerificationProvider } from './verification-provider.js';
@@ -13,6 +14,7 @@ export const RESULT_ACCEPT_SECONDS = 30 * 60;
 export type StartSessionResult =
   | { outcome: 'started'; sessionUrl: string; expiresInSeconds: number }
   | { outcome: 'already_verified' }
+  | { outcome: 'consent_required' }
   | { outcome: 'rate_limited'; retryAfterSeconds: number }
   | { outcome: 'no_such_member' };
 
@@ -27,6 +29,7 @@ export class VerificationService {
     private readonly db: Queryable,
     private readonly provider: VerificationProvider,
     private readonly keys: FieldKeyProvider,
+    private readonly consent: Pick<ConsentService, 'hasConsent'>,
   ) {}
 
   async startSession(userId: string): Promise<StartSessionResult> {
@@ -37,6 +40,11 @@ export class VerificationService {
     const user = users[0];
     if (!user) return { outcome: 'no_such_member' };
     if (user.status === 'verified') return { outcome: 'already_verified' };
+    // A face check is a biometric estimate (special category data, UK GDPR Article 9): without the
+    // member's recorded, current, explicit consent no vendor session is started, whatever the client does.
+    if (!(await this.consent.hasConsent(userId, 'face_check'))) {
+      return { outcome: 'consent_required' };
+    }
 
     const { rows: recent } = await this.db.query<{ started: number; oldest: Date | null }>(
       `SELECT count(*)::int AS started, min(created_at) AS oldest

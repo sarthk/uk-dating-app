@@ -38,6 +38,13 @@ describe('createVerificationClient', () => {
     expect((await failureOf(client.startSession('t'))).kind).toBe('session_expired');
   });
 
+  it('maps a missing consent', async () => {
+    const { client } = clientReplying(new Response(null, { status: 403 }));
+    const error = await failureOf(client.startSession('t'));
+    expect(error.kind).toBe('consent_required');
+    expect(error.message).toMatch(/permission/);
+  });
+
   it('maps an already verified member', async () => {
     const { client } = clientReplying(new Response(null, { status: 409 }));
     const error = await failureOf(client.startSession('t'));

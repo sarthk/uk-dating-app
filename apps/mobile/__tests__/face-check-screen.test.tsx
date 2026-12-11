@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { ReactNode } from 'react';
 import { VerificationApiError, type VerificationClient } from '../src/api/verification-client';
 import { VerificationClientProvider } from '../src/api/verification-client-context';
-import { clearConsent, setConsent } from '../src/auth/consent';
+import { clearConsent, getConsent, setConsent } from '../src/auth/consent';
 import { getSession, setSession } from '../src/auth/session';
 import FaceCheckScreen from '../app/face-check';
 
@@ -97,6 +97,17 @@ describe('FaceCheckScreen', () => {
 
     expect(mockReplace).toHaveBeenCalledWith('/consent');
     expect(startSession).not.toHaveBeenCalled();
+  });
+
+  it('sends the member back to their choices when the server has no consent on record', async () => {
+    const startSession = jest
+      .fn<VerificationClient['startSession']>()
+      .mockRejectedValue(new VerificationApiError('consent_required', 'We need your permission.'));
+    await renderWith(fakeClient(startSession));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start face check' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/consent'));
+    expect(getConsent().faceCheck).toBe(false);
   });
 
   it('asks for the mobile number again when there is no member session', async () => {
