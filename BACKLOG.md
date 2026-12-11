@@ -39,7 +39,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T07.2a Result recording: `verification_reviews` queue table (no member access); `VerificationService.recordResult` stores the encrypted result once, a pass makes a pending member verified, a fail queues a review, all in one statement; tests.
   - [x] T07.2b Vendor result endpoint: the vendor's result is delivered to the API, checked with a shared secret (mock provider), and passed to `recordResult`; tests.
   - [x] T07.3 Visibility gate: only verified users appear in any profile query; tests.
-- [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
+- [x] **T08 Mobile onboarding screens.** Depends on T05–T07. PR: https://github.com/sarthk/uk-dating-app/pull/36
   - [x] T08.1a Mobile auth API client (`requestCode`, `verifyCode`) using the shared schemas; member-safe error messages; tests.
   - [x] T08.1b Navigation skeleton (Expo Router groups for sign-in and onboarding) and the phone number screen against the client; accessibility label tests.
   - [x] T08.1c Code screen: verify, route to date of birth (new number) or the app (member); resend and error states; accessibility label tests.
