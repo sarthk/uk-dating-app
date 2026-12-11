@@ -83,7 +83,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] F50.2a Migration for encrypted `match_category` and `want_to_meet` in `profile_private`; save and load in `special-category.ts`; withdrawing `orientation` consent deletes them; tests.
   - [x] F50.2b `GET /me/meeting-preference` and `PUT /me/meeting-preference` (refused without current `orientation` consent); tests.
   - [x] F50.3a Mobile: updated orientation consent wording (covers who they want to meet) and bumped `CONSENT_WORDING_VERSION`; test.
-  - [ ] F50.3b Mobile: API client for `GET`/`PUT /me/meeting-preference`; tests.
+  - [x] F50.3b Mobile: API client for `GET`/`PUT /me/meeting-preference`; tests.
   - [ ] F50.3c Mobile: screen for the two choices, reached from profile set-up; accessibility label tests.
 - [ ] **T13 Daily batch job.** Depends on T12 and F50.
   - [ ] T13.1 `daily_batches` table and BullMQ job.
