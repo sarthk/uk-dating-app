@@ -150,3 +150,10 @@ Claude adds ideas here instead of building unrequested features.
 - `PUT /consents` takes an answer for every kind (`true` gives, `false` withdraws) plus the wording version the member saw. A stale wording version is refused with 409, and a consent given under older wording stops counting when `CONSENT_WORDING_VERSION` changes, so a change of wording means asking again. `GET /consents` returns what counts now.
 - `POST /verification/session` answers 403 and calls no vendor unless a current face-check consent is on record, so other clients cannot skip the app's check.
 - The consent screen now sends its choices to the API before the face check, and no longer promises a Settings screen. Withdrawal works through the API; the screen for it is under "Ideas for the owner".
+
+## 2026-12-11 — Fix #39 returning members have no home screen (Claude)
+
+Decided by Claude; owner may override.
+
+- Options: (a) add a placeholder `/home` route; (b) send returning members to `/consent`, the start of the unfinished onboarding. Chose (b): the spec has no home screen yet, and `/consent` leads to the face check, which members must pass before anyone can see them. Members who have finished everything see the choices again and can confirm or change them, which keeps consent current.
+- When the discovery screens are built, sign-in should check the member's face check result and send passed members there instead.

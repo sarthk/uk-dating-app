@@ -47,7 +47,8 @@ export default function CodeScreen() {
       const result = await client.verifyCode(phone, code);
       setSession({ outcome: result.outcome, token: result.token });
       setPendingPhone(null);
-      router.replace(result.outcome === 'signup' ? '/date-of-birth' : '/home');
+      // There is no home screen yet, so returning members resume at the consent and face check step.
+      router.replace(result.outcome === 'signup' ? '/date-of-birth' : '/consent');
     } catch (caught) {
       setError(caught instanceof AuthApiError ? caught.message : GENERIC_ERROR);
     } finally {

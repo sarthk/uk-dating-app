@@ -6,6 +6,8 @@ import { AuthClientProvider } from '../src/api/auth-client-context';
 import { getPendingPhone, setPendingPhone } from '../src/auth/pending-sign-in';
 import { getSession, setSession } from '../src/auth/session';
 import CodeScreen from '../app/(auth)/code';
+import DateOfBirthScreen from '../app/(auth)/date-of-birth';
+import ConsentScreen from '../app/consent';
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
@@ -57,7 +59,7 @@ describe('CodeScreen', () => {
     expect(getPendingPhone()).toBeNull();
   });
 
-  it('sends an existing member into the app', async () => {
+  it('sends an existing member to the consent step, which is a real route', async () => {
     const verifyCode = jest
       .fn<AuthClient['verifyCode']>()
       .mockResolvedValue({ outcome: 'member', token: 'member-token', expiresInSeconds: 3600 });
@@ -66,8 +68,14 @@ describe('CodeScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('6-digit code'), '123456');
     await fireEvent.press(screen.getByRole('button', { name: 'Check code' }));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/consent'));
     expect(getSession()).toEqual({ outcome: 'member', token: 'member-token' });
+  });
+
+  it('only navigates to screens that exist', () => {
+    // Expo Router maps each file under app/ to a route, so these imports fail if a route is missing.
+    expect(ConsentScreen).toBeDefined();
+    expect(DateOfBirthScreen).toBeDefined();
   });
 
   it('shows a wrong or expired code as an alert and keeps the number for another try', async () => {
