@@ -50,12 +50,16 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 
 ## Phase 3 — Profiles and matching
 
-- [ ] **T09 Profile API and screens.** Depends on T08.
+- [x] **T09 Profile API and screens.** Depends on T08. PR: https://github.com/sarthk/uk-dating-app/pull/44
   - [x] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
   - [x] T09.2 Prompts, interests and availability fields.
   - [x] T09.3a Per-field visibility settings for gender and orientation (everyone, matches, only me; default only me): shared schema and a pure `canViewerSee` rule, saved and returned by `PATCH /me` and `GET /me`; tests.
   - [x] T09.3b Self-described gender and orientation in `PATCH /me` and `GET /me`: stored encrypted, refused unless the member has a current consent for that field; tests.
-  - [ ] T09.4 Mobile profile editor screen.
+  - [x] T09.4a Mobile profile client (`load`, `save` for `GET /me` and `PATCH /me`) with member-safe error messages; tests.
+  - [x] T09.4b Profile editor screen: name, bio and relationship goal, with load, save and error states; accessibility label tests.
+  - [x] T09.4c Profile editor: prompts, interests and availability; accessibility label tests.
+  - [x] T09.4d Profile editor: gender and orientation in the member's own words, each box shown and sent only with consent for that field; accessibility label tests.
+  - [x] T09.4e Profile editor: who can see gender and orientation (only me, matches, everyone); accessibility label tests.
 - [ ] **T10 Photos.** Depends on T09.
   - [ ] T10.1 Storage interface with local mock; `POST /photos`.
   - [ ] T10.2 Moderation interface and mock (including AI-generated score); rejected photos never served.

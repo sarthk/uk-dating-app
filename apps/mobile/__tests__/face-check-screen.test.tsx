@@ -51,6 +51,9 @@ describe('FaceCheckScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Finish face check' }));
     expect(screen.getByRole('header', { name: 'Thank you' })).toBeTruthy();
     expect(screen.getByText(/We are checking your result/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Set up your profile' }));
+    expect(mockReplace).toHaveBeenCalledWith('/profile');
   });
 
   it('shows a member-safe error as an alert and lets them try again', async () => {
