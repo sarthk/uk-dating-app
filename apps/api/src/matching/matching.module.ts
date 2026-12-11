@@ -1,4 +1,5 @@
 import { Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
 import { EnvFieldKeyProvider, type FieldKeyProvider } from '../crypto/field-encryption.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -8,6 +9,8 @@ import {
   type DailyBatchQueue,
 } from './daily-batch-queue.js';
 import { DailyBatchService } from './daily-batch.service.js';
+import { DailyMatchesService } from './daily-matches.service.js';
+import { MatchesController } from './matches.controller.js';
 
 const FIELD_KEY_PROVIDER = Symbol('FIELD_KEY_PROVIDER');
 
@@ -29,8 +32,14 @@ export class DailyBatchJob implements OnApplicationBootstrap, OnModuleDestroy {
 }
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [AuthModule, DatabaseModule],
+  controllers: [MatchesController],
   providers: [
+    {
+      provide: DailyMatchesService,
+      inject: [DatabaseService],
+      useFactory: (database: DatabaseService) => new DailyMatchesService(database.pool),
+    },
     {
       provide: FIELD_KEY_PROVIDER,
       useFactory: () =>

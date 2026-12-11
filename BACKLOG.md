@@ -90,7 +90,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
   - [x] T13.1c BullMQ queue wrapper with a 04:00 UK-time daily schedule and an in-memory queue for dev and tests; Redis URL from `REDIS_URL` (required in production); tests.
   - [x] T13.1d `MatchingModule`: wire `DailyBatchService` to the queue so the daily job builds batches for every verified member; end-to-end test with the in-memory queue.
-  - [ ] T13.2 `GET /matches/daily`.
+  - [x] T13.2 `GET /matches/daily`: today's batch for the signed-in member (UK date), each card with its reason and approved photos; picks who are no longer verified are dropped by row-level security; tests.
+  - [ ] T13.2b Show each candidate's age on the card (needs a safe way to read age without exposing date of birth).
   - [ ] T13.3 Mobile "Today" screen with a reason on each card.
 - [ ] **T14 Likes and who-liked-you.** Depends on T13.
   - [ ] T14.1 `likes` table; `POST /likes` with optional comment and daily cap (default 15, config).
