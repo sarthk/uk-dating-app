@@ -51,7 +51,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 ## Phase 3 — Profiles and matching
 
 - [ ] **T09 Profile API and screens.** Depends on T08.
-  - [ ] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
+  - [x] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
   - [ ] T09.2 Prompts, interests and availability fields.
   - [ ] T09.3 Per-field visibility settings.
   - [ ] T09.4 Mobile profile editor screen.

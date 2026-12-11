@@ -1,0 +1,164 @@
+import 'reflect-metadata';
+import { randomBytes } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import pg from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { AuthHasher } from '../src/auth/auth-hasher.js';
+import { SessionTokens } from '../src/auth/session-tokens.js';
+import { DatabaseService } from '../src/database/database.service.js';
+import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
+
+describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () => {
+  const tokens = new SessionTokens(randomBytes(32).toString('base64'), 'test');
+  const hasher = new AuthHasher(randomBytes(32).toString('base64'), 'test');
+  let testDb: TestDatabase;
+  let pool: pg.Pool;
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase();
+    pool = new pg.Pool({ connectionString: testDb.url });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AuthHasher)
+      .useValue(hasher)
+      .overrideProvider(SessionTokens)
+      .useValue(tokens)
+      .overrideProvider(DatabaseService)
+      .useValue({ pool })
+      .compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+    await testDb.drop();
+  });
+
+  beforeEach(async () => {
+    await testDb.client.query('TRUNCATE users CASCADE');
+  });
+
+  async function insertUser(status = 'pending'): Promise<string> {
+    const { rows } = await testDb.client.query<{ id: string }>(
+      "INSERT INTO users (phone_hash, dob, status) VALUES ($1, '1995-05-05', $2) RETURNING id",
+      [randomBytes(8).toString('hex'), status],
+    );
+    return (rows[0] as { id: string }).id;
+  }
+
+  const get = async (userId: string) =>
+    request(app.getHttpServer())
+      .get('/me')
+      .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`);
+
+  const patch = async (userId: string, body: object) =>
+    request(app.getHttpServer())
+      .patch('/me')
+      .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`)
+      .send(body);
+
+  const profileRows = async (userId: string) =>
+    (
+      await testDb.client.query('SELECT display_name, bio, goal FROM profiles WHERE user_id = $1', [
+        userId,
+      ])
+    ).rows;
+
+  it('shows a new member with no profile yet', async () => {
+    const id = await insertUser();
+    const response = await get(id).then((r) => r);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ id, status: 'pending', profile: null });
+  });
+
+  it('creates the profile on the first save and returns it', async () => {
+    const id = await insertUser();
+    const response = await patch(id, { displayName: 'Amira', goal: 'long-term', bio: 'Hi' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id,
+      status: 'pending',
+      profile: { displayName: 'Amira', bio: 'Hi', goal: 'long-term' },
+    });
+    expect((await get(id)).body).toEqual(response.body);
+  });
+
+  it('refuses a first save without a name or without a goal, and creates nothing', async () => {
+    const id = await insertUser();
+    expect((await patch(id, { displayName: 'Amira' })).status).toBe(422);
+    expect((await patch(id, { goal: 'long-term' })).status).toBe(422);
+    expect((await patch(id, { bio: 'Hi' })).status).toBe(422);
+    expect(await profileRows(id)).toEqual([]);
+  });
+
+  it('changes only the fields sent', async () => {
+    const id = await insertUser();
+    await patch(id, { displayName: 'Amira', goal: 'long-term', bio: 'Hi' });
+
+    await patch(id, { goal: 'not-sure' });
+    expect(await profileRows(id)).toEqual([{ display_name: 'Amira', bio: 'Hi', goal: 'not-sure' }]);
+
+    await patch(id, { displayName: 'Amira K' });
+    expect(await profileRows(id)).toEqual([
+      { display_name: 'Amira K', bio: 'Hi', goal: 'not-sure' },
+    ]);
+  });
+
+  it('clears the bio with null or an empty string, never the goal', async () => {
+    const id = await insertUser();
+    await patch(id, { displayName: 'Amira', goal: 'long-term', bio: 'Hi' });
+
+    expect((await patch(id, { bio: null })).body.profile.bio).toBeNull();
+    await patch(id, { bio: 'Back again' });
+    expect((await patch(id, { bio: '  ' })).body.profile.bio).toBeNull();
+
+    expect((await patch(id, { goal: null })).status).toBe(400);
+    expect((await profileRows(id))[0]).toMatchObject({ goal: 'long-term' });
+  });
+
+  it('never lets one member read or change another member', async () => {
+    const alice = await insertUser();
+    const bob = await insertUser();
+    await patch(alice, { displayName: 'Alice', goal: 'long-term' });
+    await patch(bob, { displayName: 'Bob', goal: 'short-term' });
+
+    // The id is taken from the token: an id in the body is rejected outright.
+    expect((await patch(bob, { displayName: 'Hijack', userId: alice })).status).toBe(400);
+    expect((await get(bob)).body.profile.displayName).toBe('Bob');
+    expect((await get(alice)).body.profile.displayName).toBe('Alice');
+    expect(await profileRows(alice)).toEqual([
+      { display_name: 'Alice', bio: null, goal: 'long-term' },
+    ]);
+  });
+
+  it('cannot change the member status', async () => {
+    const id = await insertUser('pending');
+    expect(
+      (await patch(id, { displayName: 'Amira', goal: 'long-term', status: 'verified' })).status,
+    ).toBe(400);
+    expect((await get(id)).body.status).toBe('pending');
+  });
+
+  it('refuses a suspended member and an unknown member', async () => {
+    const suspended = await insertUser('suspended');
+    expect((await get(suspended)).status).toBe(403);
+    expect((await patch(suspended, { goal: 'long-term' })).status).toBe(403);
+
+    const gone = '5f0f6a3e-0b0c-4a39-8d8a-0e8a2f6f9d11';
+    expect((await get(gone)).status).toBe(401);
+  });
+
+  it('copes with two first saves arriving together', async () => {
+    const id = await insertUser();
+    const results = await Promise.all([
+      patch(id, { displayName: 'First', goal: 'long-term' }),
+      patch(id, { displayName: 'Second', goal: 'short-term' }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(await profileRows(id)).toHaveLength(1);
+  });
+});
