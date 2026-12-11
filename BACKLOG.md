@@ -71,7 +71,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T10.4 Review fixes: rejected photos, and photos that could not be checked, are deleted with their file so they never use a slot (503 to retry); iPhone picks return JPEG; the full-slots message no longer offers removal.
 - [ ] **T11 Preferences.** Depends on T09.
   - [x] T11.1a Shared preferences schema: age range 18–99, distance 1–100 km, goals, up to two dealbreakers from a fixed list; defaults; tests.
-  - [ ] T11.1b `GET /me/preferences` and `PUT /me/preferences`: validated, saved under row-level security, defaults when none saved; tests.
+  - [x] T11.1b `GET /me/preferences` and `PUT /me/preferences`: validated, saved under row-level security, defaults when none saved; tests.
   - [ ] T11.2 Mobile preferences screen.
 - [ ] **T12 Matching rules (shared package).** Depends on T11.
   - [ ] T12.1 Candidate filter: verified only, preferences, distance, blocks; tests.
