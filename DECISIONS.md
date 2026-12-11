@@ -175,3 +175,10 @@ Decided by Claude; owner may override.
 - Setting a value is refused with 403 unless that field has a current consent (UK GDPR Art. 9). Clearing never needs consent.
 - Options for withdrawn consent: (a) keep the value but stop showing it; (b) delete it. Chose (b), the stricter one: `PUT /consents` with `false` for gender or orientation now deletes the stored value, so withdrawing is as easy as giving (Art. 7(3)). A consent that lapses only because the wording changed hides the value (`GET /me` returns `null`) but does not delete it, so a member who agrees again keeps what they wrote.
 - `GET /me` returns these two values to the member only. No endpoint shows them to anyone else yet; when one does, it must apply `canViewerSee` and the member's `visibility` setting.
+
+## 2026-12-11 — T11.1 preferences and dealbreakers (Claude)
+
+Decided by Claude; owner may override.
+
+- The spec asks for "two dealbreakers" but does not say what they are. Options: (a) free text; (b) filters on personal characteristics; (c) a short fixed list that matching can check from profile data. Chose (c): `no-shared-interests`, `no-shared-availability` and `different-goal` (the other member's goal differs from the member's own). Nothing in the list touches a protected characteristic, and free text could not be matched fairly. Up to two can be chosen; none is allowed.
+- `goals` are the goals the member is open to in a match; empty means any. Age range is 18–99 and distance 1–100 km (default 25), so no one can ask to see under-18s. `PUT /me/preferences` replaces the whole set so a half-saved state cannot exist.

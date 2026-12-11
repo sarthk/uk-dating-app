@@ -48,3 +48,11 @@ export type {
   VisibilityField,
   VisibilityLevel,
 } from './profile.js';
+export {
+  DEALBREAKERS,
+  DEFAULT_PREFERENCES,
+  MAX_DEALBREAKERS,
+  MAX_DISTANCE_KM,
+  preferencesBodySchema,
+} from './preferences.js';
+export type { Dealbreaker, Preferences, PreferencesBody } from './preferences.js';
