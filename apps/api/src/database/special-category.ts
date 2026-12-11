@@ -72,7 +72,7 @@ export async function savePrivateProfile(
 
 // Writes one of the two fields, leaving the other untouched, so two edits arriving together cannot
 // overwrite each other. `null` clears it.
-const PRIVATE_COLUMNS = {
+export const PRIVATE_COLUMNS = {
   gender: 'gender_encrypted',
   orientation: 'orientation_encrypted',
 } as const;

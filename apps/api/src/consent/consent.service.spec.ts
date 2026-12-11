@@ -14,7 +14,9 @@ function setup(options: { member?: boolean; given?: string[] } = {}) {
     }
     return Promise.resolve({ rows: [] });
   });
-  return { query, service: new ConsentService({ query }) };
+  const release = vi.fn();
+  const connect = vi.fn().mockResolvedValue({ query, release });
+  return { query, connect, release, service: new ConsentService({ query, connect } as never) };
 }
 
 const statements = (query: ReturnType<typeof setup>['query'], start: string) =>
@@ -76,11 +78,12 @@ describe('ConsentService.save', () => {
   });
 
   it('refuses wording the member did not see and changes nothing', async () => {
-    const { service, query } = setup();
+    const { service, query, connect } = setup();
     await expect(service.save('user-1', choices, 'old')).resolves.toEqual({
       outcome: 'stale_wording',
     });
     expect(query).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
   });
 
   it('records nothing for a member who does not exist', async () => {
@@ -90,5 +93,40 @@ describe('ConsentService.save', () => {
     });
     expect(statements(query, 'INSERT')).toHaveLength(0);
     expect(statements(query, 'UPDATE')).toHaveLength(0);
+  });
+
+  it('takes the member lock first and does everything in one transaction', async () => {
+    const { service, query, release } = setup();
+    await service.save('user-1', choices, CONSENT_WORDING_VERSION);
+    const texts = query.mock.calls.map(([text]) => String(text).trim());
+    expect(texts[0]).toBe('BEGIN');
+    expect(texts[1]).toContain('pg_advisory_xact_lock');
+    expect(texts.at(-1)).toBe('COMMIT');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('rolls back and releases the connection if a statement fails', async () => {
+    const { service, query, release } = setup();
+    query.mockImplementation((text: string) =>
+      text.startsWith('UPDATE member_consents')
+        ? Promise.reject(new Error('boom'))
+        : Promise.resolve({ rows: [{}] }),
+    );
+    await expect(service.save('user-1', choices, CONSENT_WORDING_VERSION)).rejects.toThrow('boom');
+    expect(query.mock.calls.at(-1)?.[0]).toBe('ROLLBACK');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('deletes stored values only for kinds that have a private column', async () => {
+    const { service, query } = setup();
+    await service.save(
+      'user-1',
+      { gender: false, orientation: false, face_check: false },
+      CONSENT_WORDING_VERSION,
+    );
+    const wiped = statements(query, 'UPDATE profile_private').map(([text]) => String(text));
+    expect(wiped).toHaveLength(2);
+    expect(wiped.some((text) => text.includes('gender_encrypted'))).toBe(true);
+    expect(wiped.some((text) => text.includes('orientation_encrypted'))).toBe(true);
   });
 });
