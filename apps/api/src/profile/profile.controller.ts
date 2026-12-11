@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Inject,
   Patch,
@@ -46,6 +47,8 @@ export class ProfileController {
         throw new UnprocessableEntityException(
           'Add your name and what you are looking for to create your profile.',
         );
+      case 'consent_needed':
+        throw new ForbiddenException(`Please agree to us storing your ${result.field} first.`);
       case 'no_such_member':
         throw new UnauthorizedException('Please sign in again.');
     }

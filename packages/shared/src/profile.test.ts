@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIO_MAX_LENGTH,
+  canViewerSee,
+  DEFAULT_FIELD_VISIBILITY,
   DISPLAY_NAME_MAX_LENGTH,
   INTEREST_MAX_LENGTH,
   MAX_INTERESTS,
   PROMPT_ANSWER_MAX_LENGTH,
   PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
+  SELF_DESCRIPTION_MAX_LENGTH,
   updateProfileBodySchema,
 } from './profile.js';
 
@@ -128,5 +131,48 @@ describe('prompts, interests and availability', () => {
         ],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('field visibility', () => {
+  it('starts with gender and orientation shown to nobody', () => {
+    expect(DEFAULT_FIELD_VISIBILITY).toEqual({ gender: 'only_me', orientation: 'only_me' });
+  });
+
+  it('accepts one or both fields with a known level, and nothing else', () => {
+    expect(parse({ visibility: { gender: 'everyone' } }).success).toBe(true);
+    expect(parse({ visibility: { gender: 'matches', orientation: 'only_me' } }).success).toBe(true);
+    expect(parse({ visibility: {} }).success).toBe(false);
+    expect(parse({ visibility: { gender: 'public' } }).success).toBe(false);
+    expect(parse({ visibility: { age: 'everyone' } }).success).toBe(false);
+  });
+
+  it('decides who sees a field', () => {
+    expect(canViewerSee('only_me', 'owner')).toBe(true);
+    expect(canViewerSee('only_me', 'match')).toBe(false);
+    expect(canViewerSee('only_me', 'other')).toBe(false);
+    expect(canViewerSee('matches', 'match')).toBe(true);
+    expect(canViewerSee('matches', 'other')).toBe(false);
+    expect(canViewerSee('everyone', 'other')).toBe(true);
+  });
+});
+
+describe('self-described gender and orientation', () => {
+  it('trims the words, and turns an empty string or null into a clear', () => {
+    expect(parse({ gender: ' woman ' })).toMatchObject({
+      success: true,
+      data: { gender: 'woman' },
+    });
+    expect(parse({ orientation: '  ' })).toMatchObject({
+      success: true,
+      data: { orientation: null },
+    });
+    expect(parse({ gender: null })).toMatchObject({ success: true, data: { gender: null } });
+  });
+
+  it('limits the length and rejects other types', () => {
+    expect(parse({ gender: 'x'.repeat(SELF_DESCRIPTION_MAX_LENGTH) }).success).toBe(true);
+    expect(parse({ gender: 'x'.repeat(SELF_DESCRIPTION_MAX_LENGTH + 1) }).success).toBe(false);
+    expect(parse({ orientation: 5 }).success).toBe(false);
   });
 });

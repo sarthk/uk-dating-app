@@ -53,7 +53,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **T09 Profile API and screens.** Depends on T08.
   - [x] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
   - [x] T09.2 Prompts, interests and availability fields.
-  - [ ] T09.3 Per-field visibility settings.
+  - [x] T09.3a Per-field visibility settings for gender and orientation (everyone, matches, only me; default only me): shared schema and a pure `canViewerSee` rule, saved and returned by `PATCH /me` and `GET /me`; tests.
+  - [x] T09.3b Self-described gender and orientation in `PATCH /me` and `GET /me`: stored encrypted, refused unless the member has a current consent for that field; tests.
   - [ ] T09.4 Mobile profile editor screen.
 - [ ] **T10 Photos.** Depends on T09.
   - [ ] T10.1 Storage interface with local mock; `POST /photos`.

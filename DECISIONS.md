@@ -158,3 +158,20 @@ Decided by Claude; owner may override.
 - Options: (a) add a placeholder `/home` route; (b) send returning members to `/consent`, the start of the unfinished onboarding. Chose (b): the spec has no home screen yet, and `/consent` leads to the face check, which members must pass before anyone can see them. Members who have finished everything see the choices again and can confirm or change them, which keeps consent current.
 - When the discovery screens are built, sign-in should check the member's face check result and send passed members there instead.
 - The consent screen loads `GET /consents` first and starts each switch from what currently counts (all off for a new member), so continuing without changes never withdraws consent. If the load fails it shows an error and a retry, not all-off switches.
+
+## 2026-12-11 — T09.3a per-field visibility for gender and orientation (Claude)
+
+Decided by Claude; owner may override.
+
+- Options: (a) on or off per field; (b) three levels: `only_me`, `matches`, `everyone`. Chose (b): spec §5 asks for per-field control, and showing something only after a match is what many members will want. `everyone` means any verified member who can see the profile.
+- The default is `only_me` for both fields, the strictest setting (spec §6: special category data), so nothing is shown until the member chooses. The settings sit in the existing `profiles.visibility` column. `PATCH /me` merges the fields sent into the saved settings; `GET /me` always returns both.
+- `canViewerSee(level, viewer)` in `packages/shared` is the one rule for who sees a field. Nothing shows gender or orientation to other members yet; the profile card and match screens (T13, T14) must use that rule when they do.
+
+## 2026-12-11 — T09.3b self-described gender and orientation (Claude)
+
+Decided by Claude; owner may override.
+
+- `PATCH /me` takes `gender` and `orientation` as free text of up to 40 characters, in the member's own words (spec §5: self-description allowed). `null` or an empty string clears the field. They are encrypted in `profile_private` through `savePrivateField`, which writes one column so two edits arriving together cannot overwrite each other. They need a profile first, like any other field.
+- Setting a value is refused with 403 unless that field has a current consent (UK GDPR Art. 9). Clearing never needs consent.
+- Options for withdrawn consent: (a) keep the value but stop showing it; (b) delete it. Chose (b), the stricter one: `PUT /consents` with `false` for gender or orientation now deletes the stored value, so withdrawing is as easy as giving (Art. 7(3)). A consent that lapses only because the wording changed hides the value (`GET /me` returns `null`) but does not delete it, so a member who agrees again keeps what they wrote.
+- `GET /me` returns these two values to the member only. No endpoint shows them to anyone else yet; when one does, it must apply `canViewerSee` and the member's `visibility` setting.

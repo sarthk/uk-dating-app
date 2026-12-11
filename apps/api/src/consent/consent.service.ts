@@ -56,6 +56,13 @@ export class ConsentService {
             AND ($3::boolean = false OR wording_version <> $4)`,
         [userId, kind, choices[kind], CONSENT_WORDING_VERSION],
       );
+      // Withdrawing consent for gender or orientation also deletes what we hold (UK GDPR Art. 7(3)).
+      if (!choices[kind] && kind !== 'face_check') {
+        await this.db.query(
+          `UPDATE profile_private SET ${kind}_encrypted = NULL WHERE user_id = $1`,
+          [userId],
+        );
+      }
       if (choices[kind]) {
         await this.db.query(
           `INSERT INTO member_consents (user_id, kind, wording_version) VALUES ($1, $2, $3)
