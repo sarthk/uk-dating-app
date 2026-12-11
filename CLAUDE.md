@@ -37,6 +37,22 @@ The builder and reviewer run in a continuous loop until the owner stops them: th
 
 The owner merges approved PRs oldest first: a stacked PR targets the branch below it until that one is merged.
 
+## Keep code small (builder only)
+
+Adapted from Ponytail ("lazy senior dev mode", github.com/DietrichGebert/ponytail). Less code means fewer bugs, faster reviews and less of the owner's usage. The reviewer does not follow this section: it stays thorough.
+
+- Understand the problem and trace the real code path before choosing a fix.
+- Stop at the first option that works: is it needed at all? Then reuse existing code, the standard library, a platform feature or an already-installed dependency, before writing new code.
+- No abstractions, options, config or boilerplate nobody asked for. Prefer deleting code to adding it, boring to clever, and few files to many.
+- No new dependencies unless the task cannot be done sensibly without one.
+- Fix root causes once, where they start, not symptoms at each caller.
+- Never cut: validation at trust boundaries, error handling that prevents data loss, security, privacy, accessibility, anything the spec or task asks for, and a test for every non-trivial rule.
+- When a simplification cuts a real corner, mark it with a `ponytail:` comment naming the limit (for example "O(n²) scan") and how to upgrade it.
+
+## Writing user-facing text
+
+For any text members will read (screens, buttons, errors, notifications, emails, store listings, the help centre), use the `unslop` skill in `.claude/skills/unslop/`: plain UK English, short, specific and kind, with no AI-sounding filler.
+
 ## How each reviewer run works
 
 The reviewer did not write the code and must check it as a sceptical outsider. It has two jobs: review each pull request, and act as a manual tester of everything merged into `main` so far, so nothing broken stays shipped.
