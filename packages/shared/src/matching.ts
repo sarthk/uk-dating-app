@@ -1,8 +1,10 @@
+import type { MeetingPreference } from './meeting.js';
 import type { Preferences } from './preferences.js';
 import type { AvailabilitySlot, RelationshipGoal } from './profile.js';
 
 // What the matching rules need to know about one member. The API builds this from the database;
-// nothing here is special category data (no gender or orientation) and nothing is about payment.
+// nothing is about payment. `meeting` is special category data (it implies orientation): the filter
+// reads it and nothing else does, and it never reaches a reason, a log or another member.
 export interface MatchProfile {
   id: string;
   status: 'pending' | 'verified' | 'suspended';
@@ -14,6 +16,8 @@ export interface MatchProfile {
   interests: string[];
   availability: AvailabilitySlot[];
   preferences: Preferences;
+  // null until the member has set it (or after they withdraw consent): they are then left out.
+  meeting: MeetingPreference | null;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -71,6 +75,16 @@ function meetsPreferences(viewer: MatchProfile, candidate: MatchProfile): boolea
   return true;
 }
 
+// Both sides must have said they want to meet the other's group (issue #50). Anyone who has not
+// set it is matched with nobody, rather than guessed to be open to everyone.
+function wantsToMeet(viewer: MatchProfile, candidate: MatchProfile): boolean {
+  return (
+    viewer.meeting !== null &&
+    candidate.meeting !== null &&
+    viewer.meeting.wantToMeet.includes(candidate.meeting.category)
+  );
+}
+
 // Spec section 2, principle 1: only verified members are ever shown to anyone. Preferences apply
 // both ways (a member is never shown to someone they have ruled out), and blocks in either
 // direction remove the pair. `blockedIds` holds every member the viewer blocked or who blocked them.
@@ -87,6 +101,8 @@ export function filterCandidates(
       candidate.id !== viewer.id &&
       candidate.status === 'verified' &&
       !blockedIds.has(candidate.id) &&
+      wantsToMeet(viewer, candidate) &&
+      wantsToMeet(candidate, viewer) &&
       meetsPreferences(viewer, candidate) &&
       meetsPreferences(candidate, viewer),
   );

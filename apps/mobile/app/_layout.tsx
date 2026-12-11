@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { AuthClientProvider } from '../src/api/auth-client-context';
 import { ConsentClientProvider } from '../src/api/consent-client-context';
+import { MeetingPreferenceClientProvider } from '../src/api/meeting-preference-client-context';
 import { PhotosClientProvider } from '../src/api/photos-client-context';
 import { PreferencesClientProvider } from '../src/api/preferences-client-context';
 import { ProfileClientProvider } from '../src/api/profile-client-context';
@@ -14,7 +15,9 @@ export default function RootLayout() {
           <ProfileClientProvider>
             <PhotosClientProvider>
               <PreferencesClientProvider>
-                <Stack screenOptions={{ headerShown: false }} />
+                <MeetingPreferenceClientProvider>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </MeetingPreferenceClientProvider>
               </PreferencesClientProvider>
             </PhotosClientProvider>
           </ProfileClientProvider>

@@ -6,7 +6,7 @@ import {
   type ConsentState,
 } from '@uk-dating-app/shared';
 import type { Pool, PoolClient } from 'pg';
-import { PRIVATE_COLUMNS, type Queryable } from '../database/special-category.js';
+import { WITHDRAWAL_COLUMNS, type Queryable } from '../database/special-category.js';
 
 export type SaveConsentResult =
   | { outcome: 'saved'; state: ConsentState }
@@ -87,10 +87,11 @@ export class ConsentService {
             AND ($3::boolean = false OR wording_version <> $4)`,
         [userId, kind, choices[kind], CONSENT_WORDING_VERSION],
       );
-      // Withdrawing consent for gender or orientation also deletes what we hold (UK GDPR Art. 7(3)).
-      const column = (PRIVATE_COLUMNS as Record<string, string | undefined>)[kind];
-      if (!choices[kind] && column) {
-        await db.query(`UPDATE profile_private SET ${column} = NULL WHERE user_id = $1`, [userId]);
+      // Withdrawing consent for gender or orientation also deletes what we hold (UK GDPR Art. 7(3)); orientation includes who they want to meet.
+      const columns = WITHDRAWAL_COLUMNS[kind];
+      if (!choices[kind] && columns) {
+        const clear = columns.map((column) => `${column} = NULL`).join(', ');
+        await db.query(`UPDATE profile_private SET ${clear} WHERE user_id = $1`, [userId]);
       }
       if (choices[kind]) {
         await db.query(

@@ -119,3 +119,101 @@ describe('GET /me and PATCH /me', () => {
     expect(updateMe).not.toHaveBeenCalled();
   });
 });
+
+describe('GET and PUT /me/meeting-preference', () => {
+  const tokens = new SessionTokens(randomBytes(32).toString('base64'), 'test');
+  const getMeetingPreference = vi.fn();
+  const setMeetingPreference = vi.fn();
+  let app: INestApplication;
+  let token: string;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [ProfileController],
+      providers: [
+        MemberAuthGuard,
+        { provide: SessionTokens, useValue: tokens },
+        {
+          provide: MemberLookup,
+          useValue: {
+            findAccessById: async () => ({ status: 'pending', dateOfBirth: '1990-01-01' }),
+          },
+        },
+        { provide: ProfileService, useValue: { getMeetingPreference, setMeetingPreference } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    token = await tokens.issueMember(userId);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    getMeetingPreference.mockReset();
+    setMeetingPreference.mockReset();
+  });
+
+  const preference = { category: 'woman', wantToMeet: ['man', 'non-binary'] };
+  const put = (body: unknown, bearer: string | null = token) => {
+    const req = request(app.getHttpServer()).put('/me/meeting-preference');
+    if (bearer !== null) req.set('Authorization', `Bearer ${bearer}`);
+    return req.send(body as object);
+  };
+
+  it('needs a member token', async () => {
+    await request(app.getHttpServer()).get('/me/meeting-preference').expect(401);
+    await put(preference, null).expect(401);
+    expect(getMeetingPreference).not.toHaveBeenCalled();
+    expect(setMeetingPreference).not.toHaveBeenCalled();
+  });
+
+  it('returns the saved answers, or null, for the member in the token', async () => {
+    getMeetingPreference.mockResolvedValue(preference);
+    const response = await request(app.getHttpServer())
+      .get('/me/meeting-preference')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(response.body).toEqual({ meetingPreference: preference });
+    expect(getMeetingPreference).toHaveBeenCalledWith(userId);
+
+    getMeetingPreference.mockResolvedValue(null);
+    const empty = await request(app.getHttpServer())
+      .get('/me/meeting-preference')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(empty.body).toEqual({ meetingPreference: null });
+  });
+
+  it('saves valid answers and returns them', async () => {
+    setMeetingPreference.mockResolvedValue({ outcome: 'saved', preference });
+    const response = await put(preference).expect(200);
+    expect(response.body).toEqual({ meetingPreference: preference });
+    expect(setMeetingPreference).toHaveBeenCalledWith(userId, preference);
+  });
+
+  it('answers 403 without orientation consent', async () => {
+    setMeetingPreference.mockResolvedValue({ outcome: 'consent_needed' });
+    const response = await put(preference).expect(403);
+    expect(response.body.message).toBe('Please agree to us storing your orientation first.');
+  });
+
+  it('rejects bad input before the service, without echoing it', async () => {
+    const secret = 'unlisted-category-value';
+    for (const body of [
+      {},
+      { category: 'woman' },
+      { category: 'woman', wantToMeet: [] },
+      { category: secret, wantToMeet: ['man'] },
+      { category: 'woman', wantToMeet: [secret] },
+      { category: 'woman', wantToMeet: ['man', 'man'] },
+      { category: 'woman', wantToMeet: ['man'], userId: 'someone-else' },
+    ]) {
+      const response = await put(body).expect(400);
+      expect(JSON.stringify(response.body)).not.toContain(secret);
+    }
+    expect(setMeetingPreference).not.toHaveBeenCalled();
+  });
+});

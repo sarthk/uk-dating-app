@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { QueryResult, QueryResultRow } from 'pg';
+import { meetingPreferenceBodySchema, type MeetingPreference } from '@uk-dating-app/shared';
 import { decryptField, encryptField, type FieldKeyProvider } from '../crypto/field-encryption.js';
 
 // The only place gender, orientation and verification results are written or read. Values are
@@ -77,6 +78,13 @@ export const PRIVATE_COLUMNS = {
   orientation: 'orientation_encrypted',
 } as const;
 
+// Everything deleted when a member withdraws each consent (UK GDPR Art. 7(3)). Who they want to
+// meet implies orientation, so it goes with the orientation consent.
+export const WITHDRAWAL_COLUMNS: Record<string, readonly string[] | undefined> = {
+  gender: [PRIVATE_COLUMNS.gender],
+  orientation: [PRIVATE_COLUMNS.orientation, 'match_category_encrypted', 'want_to_meet_encrypted'],
+};
+
 export async function savePrivateField(
   db: Queryable,
   provider: FieldKeyProvider,
@@ -90,6 +98,69 @@ export async function savePrivateField(
      ON CONFLICT (user_id) DO UPDATE SET ${column} = EXCLUDED.${column}`,
     [userId, encryptOptional(provider, value, fieldContext('profile_private', field, userId))],
   );
+}
+
+// Who the member is and who they want to meet, for matching only. `null` clears both values.
+export async function saveMeetingPreference(
+  db: Queryable,
+  provider: FieldKeyProvider,
+  userId: string,
+  value: MeetingPreference | null,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO profile_private (user_id, match_category_encrypted, want_to_meet_encrypted)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (user_id) DO UPDATE
+       SET match_category_encrypted = EXCLUDED.match_category_encrypted,
+           want_to_meet_encrypted = EXCLUDED.want_to_meet_encrypted`,
+    [
+      userId,
+      encryptOptional(
+        provider,
+        value && value.category,
+        fieldContext('profile_private', 'match_category', userId),
+      ),
+      encryptOptional(
+        provider,
+        value && JSON.stringify([...value.wantToMeet].sort()),
+        fieldContext('profile_private', 'want_to_meet', userId),
+      ),
+    ],
+  );
+}
+
+// `null` unless both values are stored and valid.
+export async function getMeetingPreference(
+  db: Queryable,
+  provider: FieldKeyProvider,
+  userId: string,
+): Promise<MeetingPreference | null> {
+  const { rows } = await db.query<{
+    match_category_encrypted: Buffer | null;
+    want_to_meet_encrypted: Buffer | null;
+  }>(
+    'SELECT match_category_encrypted, want_to_meet_encrypted FROM profile_private WHERE user_id = $1',
+    [userId],
+  );
+  const row = rows[0];
+  const category = decryptOptional(
+    provider,
+    row?.match_category_encrypted ?? null,
+    fieldContext('profile_private', 'match_category', userId),
+  );
+  const wantToMeet = decryptOptional(
+    provider,
+    row?.want_to_meet_encrypted ?? null,
+    fieldContext('profile_private', 'want_to_meet', userId),
+  );
+  if (category === null || wantToMeet === null) {
+    return null;
+  }
+  const parsed = meetingPreferenceBodySchema.safeParse({
+    category,
+    wantToMeet: JSON.parse(wantToMeet),
+  });
+  return parsed.success ? parsed.data : null;
 }
 
 export async function getPrivateProfile(

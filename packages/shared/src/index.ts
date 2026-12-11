@@ -48,6 +48,8 @@ export type {
   VisibilityField,
   VisibilityLevel,
 } from './profile.js';
+export { MEETING_CATEGORIES, meetingPreferenceBodySchema } from './meeting.js';
+export type { MeetingCategory, MeetingPreference, MeetingPreferenceBody } from './meeting.js';
 export {
   DEALBREAKERS,
   DEFAULT_PREFERENCES,

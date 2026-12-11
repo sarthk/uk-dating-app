@@ -193,6 +193,77 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
     expect((await get(id)).body.profile.visibility.gender).toBe('matches');
   });
 
+  describe('who they want to meet', () => {
+    const answers = { category: 'woman', wantToMeet: ['man', 'non-binary'] };
+    const consent = async (userId: string, orientation: boolean) =>
+      request(app.getHttpServer())
+        .put('/consents')
+        .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`)
+        .send({
+          wordingVersion: CONSENT_WORDING_VERSION,
+          face_check: false,
+          gender: false,
+          orientation,
+        });
+    const put = async (userId: string, body: object) =>
+      request(app.getHttpServer())
+        .put('/me/meeting-preference')
+        .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`)
+        .send(body);
+    const read = async (userId: string) =>
+      request(app.getHttpServer())
+        .get('/me/meeting-preference')
+        .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`);
+    const storedRow = async (userId: string) =>
+      (
+        await testDb.client.query(
+          'SELECT match_category_encrypted, want_to_meet_encrypted FROM profile_private WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0];
+
+    it('refuses to save without orientation consent and stores nothing', async () => {
+      const id = await insertUser();
+      expect((await put(id, answers)).status).toBe(403);
+      expect(await storedRow(id)).toBeUndefined();
+      expect((await read(id)).body).toEqual({ meetingPreference: null });
+    });
+
+    it('saves encrypted answers and reads them back while consent counts', async () => {
+      const id = await insertUser();
+      await consent(id, true);
+      const saved = await put(id, answers);
+      expect(saved.status).toBe(200);
+      expect(saved.body).toEqual({ meetingPreference: answers });
+      expect((await read(id)).body).toEqual({ meetingPreference: answers });
+      const row = await storedRow(id);
+      expect(row.match_category_encrypted.toString('latin1')).not.toContain('woman');
+    });
+
+    it('shows nothing and deletes the values once consent is withdrawn', async () => {
+      const id = await insertUser();
+      await consent(id, true);
+      await put(id, answers);
+      await consent(id, false);
+      expect((await read(id)).body).toEqual({ meetingPreference: null });
+      expect(await storedRow(id)).toMatchObject({
+        match_category_encrypted: null,
+        want_to_meet_encrypted: null,
+      });
+      expect((await put(id, answers)).status).toBe(403);
+    });
+
+    it("never lets one member read or change another's answers", async () => {
+      const first = await insertUser();
+      const second = await insertUser();
+      await consent(first, true);
+      await put(first, answers);
+      expect((await read(second)).body).toEqual({ meetingPreference: null });
+      expect((await put(second, answers)).status).toBe(403);
+      expect(await storedRow(second)).toBeUndefined();
+    });
+  });
+
   describe('gender and orientation', () => {
     const consent = async (userId: string, kinds: object) =>
       request(app.getHttpServer())

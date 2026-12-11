@@ -8,7 +8,7 @@ export type ConsentKind = (typeof CONSENT_KINDS)[number];
 // Bump this whenever the wording of the consent screen changes in a way that needs fresh consent.
 // A consent given under an older wording no longer counts (UK GDPR Article 7: be able to
 // demonstrate what the member agreed to).
-export const CONSENT_WORDING_VERSION = '2026-12-1';
+export const CONSENT_WORDING_VERSION = '2026-12-2';
 
 export type ConsentChoices = Record<ConsentKind, boolean>;
 

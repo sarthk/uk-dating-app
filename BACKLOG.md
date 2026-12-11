@@ -78,7 +78,14 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T12.1 Candidate filter: verified only, preferences, distance, blocks; tests.
   - [x] T12.2 Scoring and picking 6–10 candidates; payment status never used; tests.
   - [x] T12.3 Plain-English reason for each candidate; tests.
-- [ ] **T13 Daily batch job.** Depends on T12.
+- [x] **F50 Who members want to meet (issue #50, decided in `DECISIONS.md`).** PR #51. Depends on T12. Must be merged before T13.
+  - [x] F50.1 Shared: `MeetingPreference` (own category and who they want to meet) with its Zod schema; `filterCandidates` applies it both ways and leaves out members who have not set it; tests.
+  - [x] F50.2a Migration for encrypted `match_category` and `want_to_meet` in `profile_private`; save and load in `special-category.ts`; withdrawing `orientation` consent deletes them; tests.
+  - [x] F50.2b `GET /me/meeting-preference` and `PUT /me/meeting-preference` (refused without current `orientation` consent); tests.
+  - [x] F50.3a Mobile: updated orientation consent wording (covers who they want to meet) and bumped `CONSENT_WORDING_VERSION`; test.
+  - [x] F50.3b Mobile: API client for `GET`/`PUT /me/meeting-preference`; tests.
+  - [x] F50.3c Mobile: screen for the two choices, reached from profile set-up; accessibility label tests.
+- [ ] **T13 Daily batch job.** Depends on T12 and F50.
   - [ ] T13.1 `daily_batches` table and BullMQ job.
   - [ ] T13.2 `GET /matches/daily`.
   - [ ] T13.3 Mobile "Today" screen with a reason on each card.
