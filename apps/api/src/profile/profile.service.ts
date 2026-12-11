@@ -1,5 +1,7 @@
-import type {
-  AvailabilitySlot,
+import {
+  DEFAULT_FIELD_VISIBILITY,
+  type AvailabilitySlot,
+  type FieldVisibility,
   MeResponse,
   ProfilePrompt,
   RelationshipGoal,
@@ -23,6 +25,7 @@ interface MeRow {
   prompts: ProfilePrompt[] | null;
   interests: string[] | null;
   availability: AvailabilitySlot[] | null;
+  visibility: Partial<FieldVisibility> | null;
 }
 
 function toMe(row: MeRow): MeResponse {
@@ -39,13 +42,15 @@ function toMe(row: MeRow): MeResponse {
             prompts: row.prompts ?? [],
             interests: row.interests ?? [],
             availability: row.availability ?? [],
+            visibility: { ...DEFAULT_FIELD_VISIBILITY, ...row.visibility },
           },
   };
 }
 
 async function readMe(client: PoolClient, userId: string): Promise<MeRow | null> {
   const { rows } = await client.query<MeRow>(
-    `SELECT u.id, u.status, p.display_name, p.bio, p.goal, p.prompts, p.interests, p.availability
+    `SELECT u.id, u.status, p.display_name, p.bio, p.goal, p.prompts, p.interests, p.availability,
+            p.visibility
      FROM users u
      LEFT JOIN profiles p ON p.user_id = u.id
      WHERE u.id = $1`,
@@ -61,6 +66,8 @@ const EDITABLE: ReadonlyArray<{
   column: string;
   cast: string;
   toParam: (value: unknown) => unknown;
+  // How an update combines the new value with the saved one; the default replaces it.
+  combine?: (column: string, value: string) => string;
 }> = [
   { key: 'displayName', column: 'display_name', cast: 'text', toParam: (v) => v },
   { key: 'bio', column: 'bio', cast: 'text', toParam: (v) => v },
@@ -68,6 +75,14 @@ const EDITABLE: ReadonlyArray<{
   { key: 'prompts', column: 'prompts', cast: 'jsonb', toParam: (v) => JSON.stringify(v) },
   { key: 'interests', column: 'interests', cast: 'text[]', toParam: (v) => v },
   { key: 'availability', column: 'availability', cast: 'jsonb', toParam: (v) => JSON.stringify(v) },
+  {
+    key: 'visibility',
+    column: 'visibility',
+    cast: 'jsonb',
+    toParam: (v) => JSON.stringify(v),
+    // Settings sent are merged into the saved ones, so changing one field keeps the other.
+    combine: (column, value) => `${column} || ${value}`,
+  },
 ];
 
 // A member's own profile. Everything runs as that member (withUser), so row-level security, not
@@ -104,13 +119,13 @@ export class ProfileService {
           `INSERT INTO profiles (user_id, ${sent.map((field) => field.column).join(', ')})
            VALUES ($1, ${sent.map((_, index) => value(index)).join(', ')})
            ON CONFLICT (user_id) DO UPDATE
-             SET ${sent.map((field) => `${field.column} = EXCLUDED.${field.column}`).join(', ')}`,
+             SET ${sent.map((field) => `${field.column} = ${field.combine?.(`profiles.${field.column}`, `EXCLUDED.${field.column}`) ?? `EXCLUDED.${field.column}`}`).join(', ')}`,
           params,
         );
       } else {
         await client.query(
           `UPDATE profiles
-           SET ${sent.map((field, index) => `${field.column} = ${value(index)}`).join(', ')}
+           SET ${sent.map((field, index) => `${field.column} = ${field.combine?.(field.column, value(index)) ?? value(index)}`).join(', ')}
            WHERE user_id = $1`,
           params,
         );

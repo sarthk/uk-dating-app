@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIO_MAX_LENGTH,
+  canViewerSee,
+  DEFAULT_FIELD_VISIBILITY,
   DISPLAY_NAME_MAX_LENGTH,
   INTEREST_MAX_LENGTH,
   MAX_INTERESTS,
@@ -128,5 +130,28 @@ describe('prompts, interests and availability', () => {
         ],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('field visibility', () => {
+  it('starts with gender and orientation shown to nobody', () => {
+    expect(DEFAULT_FIELD_VISIBILITY).toEqual({ gender: 'only_me', orientation: 'only_me' });
+  });
+
+  it('accepts one or both fields with a known level, and nothing else', () => {
+    expect(parse({ visibility: { gender: 'everyone' } }).success).toBe(true);
+    expect(parse({ visibility: { gender: 'matches', orientation: 'only_me' } }).success).toBe(true);
+    expect(parse({ visibility: {} }).success).toBe(false);
+    expect(parse({ visibility: { gender: 'public' } }).success).toBe(false);
+    expect(parse({ visibility: { age: 'everyone' } }).success).toBe(false);
+  });
+
+  it('decides who sees a field', () => {
+    expect(canViewerSee('only_me', 'owner')).toBe(true);
+    expect(canViewerSee('only_me', 'match')).toBe(false);
+    expect(canViewerSee('only_me', 'other')).toBe(false);
+    expect(canViewerSee('matches', 'match')).toBe(true);
+    expect(canViewerSee('matches', 'other')).toBe(false);
+    expect(canViewerSee('everyone', 'other')).toBe(true);
   });
 });

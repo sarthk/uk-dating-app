@@ -38,6 +38,32 @@ export const DAY_PARTS = ['morning', 'afternoon', 'evening'] as const;
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 export type DayPart = (typeof DAY_PARTS)[number];
 
+// Fields a member can choose to show or hide (spec section 5). Gender and orientation are special
+// category data, so the default is the strictest setting and nothing is shown until chosen.
+export const VISIBILITY_FIELDS = ['gender', 'orientation'] as const;
+export const VISIBILITY_LEVELS = ['only_me', 'matches', 'everyone'] as const;
+
+export type VisibilityField = (typeof VISIBILITY_FIELDS)[number];
+export type VisibilityLevel = (typeof VISIBILITY_LEVELS)[number];
+export type FieldVisibility = Record<VisibilityField, VisibilityLevel>;
+
+export const DEFAULT_FIELD_VISIBILITY: FieldVisibility = {
+  gender: 'only_me',
+  orientation: 'only_me',
+};
+
+// Whether a viewer may see a field. `matches` shows it once the two members have matched;
+// `everyone` shows it to any verified member who can see the profile.
+export function canViewerSee(level: VisibilityLevel, viewer: 'owner' | 'match' | 'other'): boolean {
+  if (viewer === 'owner') {
+    return true;
+  }
+  if (level === 'everyone') {
+    return true;
+  }
+  return level === 'matches' && viewer === 'match';
+}
+
 export interface ProfilePrompt {
   question: (typeof PROMPT_QUESTIONS)[number];
   answer: string;
@@ -120,6 +146,20 @@ const availabilitySchema = z
     },
   );
 
+const visibilityLevelSchema = z.enum(VISIBILITY_LEVELS, {
+  error: 'Choose who can see this: only you, your matches or everyone.',
+});
+
+// Any of the fields; the ones left out keep their current setting.
+const visibilitySchema = z
+  .strictObject({
+    gender: visibilityLevelSchema.optional(),
+    orientation: visibilityLevelSchema.optional(),
+  })
+  .refine((visibility) => Object.keys(visibility).length > 0, {
+    message: 'Choose a setting to change.',
+  });
+
 // Body of PATCH /me: any of these, at least one. The goal can be changed but never removed.
 export const updateProfileBodySchema = z
   .strictObject({
@@ -130,6 +170,7 @@ export const updateProfileBodySchema = z
     prompts: promptsSchema.optional(),
     interests: interestsSchema.optional(),
     availability: availabilitySchema.optional(),
+    visibility: visibilitySchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'Send at least one thing to change.',
@@ -144,6 +185,7 @@ export interface MyProfile {
   prompts: ProfilePrompt[];
   interests: string[];
   availability: AvailabilitySlot[];
+  visibility: FieldVisibility;
 }
 
 // Response of GET /me and PATCH /me. `profile` is null until the member has created one.

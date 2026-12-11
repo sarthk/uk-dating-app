@@ -19,8 +19,10 @@ export { CONSENT_KINDS, CONSENT_WORDING_VERSION, consentBodySchema } from './con
 export type { ConsentBody, ConsentChoices, ConsentKind, ConsentState } from './consent.js';
 export {
   BIO_MAX_LENGTH,
+  canViewerSee,
   DAY_PARTS,
   DAYS_OF_WEEK,
+  DEFAULT_FIELD_VISIBILITY,
   DISPLAY_NAME_MAX_LENGTH,
   INTEREST_MAX_LENGTH,
   MAX_INTERESTS,
@@ -29,14 +31,19 @@ export {
   PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
+  VISIBILITY_FIELDS,
+  VISIBILITY_LEVELS,
 } from './profile.js';
 export type {
   AvailabilitySlot,
   DayOfWeek,
   DayPart,
+  FieldVisibility,
   MeResponse,
   MyProfile,
   ProfilePrompt,
   RelationshipGoal,
   UpdateProfileBody,
+  VisibilityField,
+  VisibilityLevel,
 } from './profile.js';

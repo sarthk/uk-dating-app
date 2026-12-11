@@ -90,6 +90,7 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
         prompts: [],
         interests: [],
         availability: [],
+        visibility: { gender: 'only_me', orientation: 'only_me' },
       },
     });
     expect((await get(id)).body).toEqual(response.body);
@@ -157,6 +158,37 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
       availability: [],
     });
     expect((await patch(id, { prompts: [] })).body.profile.prompts).toEqual([]);
+  });
+
+  it('keeps gender and orientation to the member only until they choose otherwise', async () => {
+    const id = await insertUser();
+    const first = await patch(id, {
+      displayName: 'Amira',
+      goal: 'long-term',
+      visibility: { gender: 'everyone' },
+    });
+    expect(first.body.profile.visibility).toEqual({ gender: 'everyone', orientation: 'only_me' });
+
+    // A setting sent changes only that field; fields not sent, and other profile fields, stay put.
+    const second = await patch(id, { visibility: { orientation: 'matches' } });
+    expect(second.body.profile.visibility).toEqual({ gender: 'everyone', orientation: 'matches' });
+    expect((await patch(id, { bio: 'Hi' })).body.profile.visibility).toEqual({
+      gender: 'everyone',
+      orientation: 'matches',
+    });
+    expect((await get(id)).body.profile.visibility).toEqual({
+      gender: 'everyone',
+      orientation: 'matches',
+    });
+  });
+
+  it('rejects an unknown visibility field or level without changing the saved setting', async () => {
+    const id = await insertUser();
+    await patch(id, { displayName: 'Amira', goal: 'long-term', visibility: { gender: 'matches' } });
+    expect((await patch(id, { visibility: { gender: 'public' } })).status).toBe(400);
+    expect((await patch(id, { visibility: { age: 'everyone' } })).status).toBe(400);
+    expect((await patch(id, { visibility: {} })).status).toBe(400);
+    expect((await get(id)).body.profile.visibility.gender).toBe('matches');
   });
 
   it('rejects an invalid list without changing the saved profile', async () => {

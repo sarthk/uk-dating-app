@@ -158,3 +158,11 @@ Decided by Claude; owner may override.
 - Options: (a) add a placeholder `/home` route; (b) send returning members to `/consent`, the start of the unfinished onboarding. Chose (b): the spec has no home screen yet, and `/consent` leads to the face check, which members must pass before anyone can see them. Members who have finished everything see the choices again and can confirm or change them, which keeps consent current.
 - When the discovery screens are built, sign-in should check the member's face check result and send passed members there instead.
 - The consent screen loads `GET /consents` first and starts each switch from what currently counts (all off for a new member), so continuing without changes never withdraws consent. If the load fails it shows an error and a retry, not all-off switches.
+
+## 2026-12-11 — T09.3a per-field visibility for gender and orientation (Claude)
+
+Decided by Claude; owner may override.
+
+- Options: (a) on or off per field; (b) three levels: `only_me`, `matches`, `everyone`. Chose (b): spec §5 asks for per-field control, and showing something only after a match is what many members will want. `everyone` means any verified member who can see the profile.
+- The default is `only_me` for both fields, the strictest setting (spec §6: special category data), so nothing is shown until the member chooses. The settings sit in the existing `profiles.visibility` column. `PATCH /me` merges the fields sent into the saved settings; `GET /me` always returns both.
+- `canViewerSee(level, viewer)` in `packages/shared` is the one rule for who sees a field. Nothing shows gender or orientation to other members yet; the profile card and match screens (T13, T14) must use that rule when they do.
