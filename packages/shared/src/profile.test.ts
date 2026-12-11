@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BIO_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  INTEREST_MAX_LENGTH,
+  MAX_INTERESTS,
+  PROMPT_ANSWER_MAX_LENGTH,
+  PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
 } from './profile.js';
@@ -51,5 +55,78 @@ describe('updateProfileBodySchema', () => {
   it('keeps messages free of what was typed', () => {
     const result = parse({ displayName: 'x'.repeat(80) });
     expect(JSON.stringify(result)).not.toContain('x'.repeat(80));
+  });
+});
+
+describe('prompts, interests and availability', () => {
+  const question = PROMPT_QUESTIONS[0];
+
+  it('accepts up to three prompts from the list and trims the answers', () => {
+    expect(parse({ prompts: [{ question, answer: '  a walk  ' }] })).toMatchObject({
+      success: true,
+      data: { prompts: [{ question, answer: 'a walk' }] },
+    });
+    const three = PROMPT_QUESTIONS.slice(0, 3).map((q) => ({ question: q, answer: 'x' }));
+    expect(parse({ prompts: three }).success).toBe(true);
+    expect(
+      parse({ prompts: PROMPT_QUESTIONS.slice(0, 4).map((q) => ({ question: q, answer: 'x' })) })
+        .success,
+    ).toBe(false);
+    expect(parse({ prompts: [] }).success).toBe(true);
+  });
+
+  it('rejects free-text questions, blank or long answers and repeated prompts', () => {
+    expect(parse({ prompts: [{ question: 'Call me on', answer: 'x' }] }).success).toBe(false);
+    expect(parse({ prompts: [{ question, answer: '   ' }] }).success).toBe(false);
+    expect(
+      parse({ prompts: [{ question, answer: 'a'.repeat(PROMPT_ANSWER_MAX_LENGTH + 1) }] }).success,
+    ).toBe(false);
+    expect(
+      parse({
+        prompts: [
+          { question, answer: 'a' },
+          { question, answer: 'b' },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(parse({ prompts: [{ question, answer: 'a', extra: 1 }] }).success).toBe(false);
+  });
+
+  it('limits interests, trims them and rejects blanks and repeats in any case', () => {
+    expect(parse({ interests: [' hiking ', 'Board games'] })).toMatchObject({
+      success: true,
+      data: { interests: ['hiking', 'Board games'] },
+    });
+    expect(
+      parse({ interests: Array.from({ length: MAX_INTERESTS }, (_, i) => `i${i}`) }).success,
+    ).toBe(true);
+    expect(
+      parse({ interests: Array.from({ length: MAX_INTERESTS + 1 }, (_, i) => `i${i}`) }).success,
+    ).toBe(false);
+    expect(parse({ interests: [' '] }).success).toBe(false);
+    expect(parse({ interests: ['a'.repeat(INTEREST_MAX_LENGTH + 1)] }).success).toBe(false);
+    expect(parse({ interests: ['Hiking', 'hiking'] }).success).toBe(false);
+  });
+
+  it('accepts weekly availability slots and rejects unknown or repeated ones', () => {
+    expect(
+      parse({
+        availability: [
+          { day: 'sat', part: 'morning' },
+          { day: 'sat', part: 'evening' },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(parse({ availability: [] }).success).toBe(true);
+    expect(parse({ availability: [{ day: 'someday', part: 'morning' }] }).success).toBe(false);
+    expect(parse({ availability: [{ day: 'mon', part: 'night' }] }).success).toBe(false);
+    expect(
+      parse({
+        availability: [
+          { day: 'mon', part: 'evening' },
+          { day: 'mon', part: 'evening' },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

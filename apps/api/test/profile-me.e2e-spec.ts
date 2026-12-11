@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
 import { SessionTokens } from '../src/auth/session-tokens.js';
 import { DatabaseService } from '../src/database/database.service.js';
+import { PROMPT_QUESTIONS } from '@uk-dating-app/shared';
 import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
 describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () => {
@@ -82,7 +83,14 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
     expect(response.body).toEqual({
       id,
       status: 'pending',
-      profile: { displayName: 'Amira', bio: 'Hi', goal: 'long-term' },
+      profile: {
+        displayName: 'Amira',
+        bio: 'Hi',
+        goal: 'long-term',
+        prompts: [],
+        interests: [],
+        availability: [],
+      },
     });
     expect((await get(id)).body).toEqual(response.body);
   });
@@ -118,6 +126,48 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
 
     expect((await patch(id, { goal: null })).status).toBe(400);
     expect((await profileRows(id))[0]).toMatchObject({ goal: 'long-term' });
+  });
+
+  it('stores prompts, interests and availability, each replacing the whole list', async () => {
+    const id = await insertUser();
+    const prompts = [{ question: PROMPT_QUESTIONS[0], answer: 'a walk round Roundhay Park' }];
+    const availability = [
+      { day: 'sat', part: 'morning' },
+      { day: 'wed', part: 'evening' },
+    ];
+    const first = await patch(id, {
+      displayName: 'Amira',
+      goal: 'long-term',
+      prompts,
+      interests: ['hiking', 'board games'],
+      availability,
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.profile).toMatchObject({
+      prompts,
+      interests: ['hiking', 'board games'],
+      availability,
+    });
+
+    // Fields not sent stay as they were; a sent list replaces the old one; [] clears it.
+    const second = await patch(id, { interests: ['cooking'], availability: [] });
+    expect(second.body.profile).toMatchObject({
+      prompts,
+      interests: ['cooking'],
+      availability: [],
+    });
+    expect((await patch(id, { prompts: [] })).body.profile.prompts).toEqual([]);
+  });
+
+  it('rejects an invalid list without changing the saved profile', async () => {
+    const id = await insertUser();
+    await patch(id, { displayName: 'Amira', goal: 'long-term', interests: ['hiking'] });
+    expect((await patch(id, { interests: ['a', 'A'] })).status).toBe(400);
+    expect((await patch(id, { prompts: [{ question: 'Anything', answer: 'x' }] })).status).toBe(
+      400,
+    );
+    expect((await patch(id, { availability: [{ day: 'mon', part: 'night' }] })).status).toBe(400);
+    expect((await get(id)).body.profile.interests).toEqual(['hiking']);
   });
 
   it('never lets one member read or change another member', async () => {

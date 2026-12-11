@@ -1,4 +1,10 @@
-import type { MeResponse, RelationshipGoal, UpdateProfileBody } from '@uk-dating-app/shared';
+import type {
+  AvailabilitySlot,
+  MeResponse,
+  ProfilePrompt,
+  RelationshipGoal,
+  UpdateProfileBody,
+} from '@uk-dating-app/shared';
 import type { Pool, PoolClient } from 'pg';
 import { withUser } from '../database/with-user.js';
 
@@ -14,6 +20,9 @@ interface MeRow {
   display_name: string | null;
   bio: string | null;
   goal: RelationshipGoal | null;
+  prompts: ProfilePrompt[] | null;
+  interests: string[] | null;
+  availability: AvailabilitySlot[] | null;
 }
 
 function toMe(row: MeRow): MeResponse {
@@ -23,13 +32,20 @@ function toMe(row: MeRow): MeResponse {
     profile:
       row.display_name === null || row.goal === null
         ? null
-        : { displayName: row.display_name, bio: row.bio, goal: row.goal },
+        : {
+            displayName: row.display_name,
+            bio: row.bio,
+            goal: row.goal,
+            prompts: row.prompts ?? [],
+            interests: row.interests ?? [],
+            availability: row.availability ?? [],
+          },
   };
 }
 
 async function readMe(client: PoolClient, userId: string): Promise<MeRow | null> {
   const { rows } = await client.query<MeRow>(
-    `SELECT u.id, u.status, p.display_name, p.bio, p.goal
+    `SELECT u.id, u.status, p.display_name, p.bio, p.goal, p.prompts, p.interests, p.availability
      FROM users u
      LEFT JOIN profiles p ON p.user_id = u.id
      WHERE u.id = $1`,
@@ -37,6 +53,22 @@ async function readMe(client: PoolClient, userId: string): Promise<MeRow | null>
   );
   return rows[0] ?? null;
 }
+
+// Every column a member may change, with the cast Postgres needs for its value. Column names come
+// from this list only, never from the request.
+const EDITABLE: ReadonlyArray<{
+  key: keyof UpdateProfileBody;
+  column: string;
+  cast: string;
+  toParam: (value: unknown) => unknown;
+}> = [
+  { key: 'displayName', column: 'display_name', cast: 'text', toParam: (v) => v },
+  { key: 'bio', column: 'bio', cast: 'text', toParam: (v) => v },
+  { key: 'goal', column: 'goal', cast: 'text', toParam: (v) => v },
+  { key: 'prompts', column: 'prompts', cast: 'jsonb', toParam: (v) => JSON.stringify(v) },
+  { key: 'interests', column: 'interests', cast: 'text[]', toParam: (v) => v },
+  { key: 'availability', column: 'availability', cast: 'jsonb', toParam: (v) => JSON.stringify(v) },
+];
 
 // A member's own profile. Everything runs as that member (withUser), so row-level security, not
 // just this code, stops it touching anyone else's rows. Nothing here is ever logged.
@@ -59,34 +91,28 @@ export class ProfileService {
         return { outcome: 'no_such_member' } as const;
       }
 
+      const sent = EDITABLE.filter((field) => body[field.key] !== undefined);
+      const params: unknown[] = [userId, ...sent.map((field) => field.toParam(body[field.key]))];
+      const value = (index: number) => `$${index + 2}::${(sent[index] as { cast: string }).cast}`;
+
       if (current.display_name === null) {
         if (body.displayName === undefined || body.goal === undefined) {
           return { outcome: 'incomplete' } as const;
         }
         // ON CONFLICT covers two first saves racing: the second becomes an ordinary update.
         await client.query(
-          `INSERT INTO profiles (user_id, display_name, bio, goal)
-           VALUES ($1, $2, $3, $4)
+          `INSERT INTO profiles (user_id, ${sent.map((field) => field.column).join(', ')})
+           VALUES ($1, ${sent.map((_, index) => value(index)).join(', ')})
            ON CONFLICT (user_id) DO UPDATE
-             SET display_name = EXCLUDED.display_name,
-                 goal = EXCLUDED.goal,
-                 bio = CASE WHEN $5::boolean THEN EXCLUDED.bio ELSE profiles.bio END`,
-          [userId, body.displayName, body.bio ?? null, body.goal, body.bio !== undefined],
+             SET ${sent.map((field) => `${field.column} = EXCLUDED.${field.column}`).join(', ')}`,
+          params,
         );
       } else {
         await client.query(
           `UPDATE profiles
-           SET display_name = COALESCE($2, display_name),
-               goal = COALESCE($3, goal),
-               bio = CASE WHEN $4::boolean THEN $5 ELSE bio END
+           SET ${sent.map((field, index) => `${field.column} = ${value(index)}`).join(', ')}
            WHERE user_id = $1`,
-          [
-            userId,
-            body.displayName ?? null,
-            body.goal ?? null,
-            body.bio !== undefined,
-            body.bio ?? null,
-          ],
+          params,
         );
       }
 

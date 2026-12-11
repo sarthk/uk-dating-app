@@ -17,8 +17,24 @@ export { verificationResultBodySchema } from './verification.js';
 export type { StartVerificationResponse, VerificationResultBody } from './verification.js';
 export {
   BIO_MAX_LENGTH,
+  DAY_PARTS,
+  DAYS_OF_WEEK,
   DISPLAY_NAME_MAX_LENGTH,
+  INTEREST_MAX_LENGTH,
+  MAX_INTERESTS,
+  MAX_PROMPTS,
+  PROMPT_ANSWER_MAX_LENGTH,
+  PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
 } from './profile.js';
-export type { MeResponse, MyProfile, RelationshipGoal, UpdateProfileBody } from './profile.js';
+export type {
+  AvailabilitySlot,
+  DayOfWeek,
+  DayPart,
+  MeResponse,
+  MyProfile,
+  ProfilePrompt,
+  RelationshipGoal,
+  UpdateProfileBody,
+} from './profile.js';
