@@ -9,6 +9,7 @@ import {
   PROMPT_ANSWER_MAX_LENGTH,
   PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
+  SELF_DESCRIPTION_MAX_LENGTH,
   updateProfileBodySchema,
 } from './profile.js';
 
@@ -153,5 +154,25 @@ describe('field visibility', () => {
     expect(canViewerSee('matches', 'match')).toBe(true);
     expect(canViewerSee('matches', 'other')).toBe(false);
     expect(canViewerSee('everyone', 'other')).toBe(true);
+  });
+});
+
+describe('self-described gender and orientation', () => {
+  it('trims the words, and turns an empty string or null into a clear', () => {
+    expect(parse({ gender: ' woman ' })).toMatchObject({
+      success: true,
+      data: { gender: 'woman' },
+    });
+    expect(parse({ orientation: '  ' })).toMatchObject({
+      success: true,
+      data: { orientation: null },
+    });
+    expect(parse({ gender: null })).toMatchObject({ success: true, data: { gender: null } });
+  });
+
+  it('limits the length and rejects other types', () => {
+    expect(parse({ gender: 'x'.repeat(SELF_DESCRIPTION_MAX_LENGTH) }).success).toBe(true);
+    expect(parse({ gender: 'x'.repeat(SELF_DESCRIPTION_MAX_LENGTH + 1) }).success).toBe(false);
+    expect(parse({ orientation: 5 }).success).toBe(false);
   });
 });

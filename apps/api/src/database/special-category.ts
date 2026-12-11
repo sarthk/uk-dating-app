@@ -70,6 +70,28 @@ export async function savePrivateProfile(
   );
 }
 
+// Writes one of the two fields, leaving the other untouched, so two edits arriving together cannot
+// overwrite each other. `null` clears it.
+const PRIVATE_COLUMNS = {
+  gender: 'gender_encrypted',
+  orientation: 'orientation_encrypted',
+} as const;
+
+export async function savePrivateField(
+  db: Queryable,
+  provider: FieldKeyProvider,
+  userId: string,
+  field: keyof typeof PRIVATE_COLUMNS,
+  value: string | null,
+): Promise<void> {
+  const column = PRIVATE_COLUMNS[field];
+  await db.query(
+    `INSERT INTO profile_private (user_id, ${column}) VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET ${column} = EXCLUDED.${column}`,
+    [userId, encryptOptional(provider, value, fieldContext('profile_private', field, userId))],
+  );
+}
+
 export async function getPrivateProfile(
   db: Queryable,
   provider: FieldKeyProvider,

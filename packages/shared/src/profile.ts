@@ -14,6 +14,9 @@ export type RelationshipGoal = (typeof RELATIONSHIP_GOALS)[number];
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const BIO_MAX_LENGTH = 500;
 
+// Gender and orientation are written by the member in their own words (spec section 5).
+export const SELF_DESCRIPTION_MAX_LENGTH = 40;
+
 export const MAX_PROMPTS = 3;
 export const PROMPT_ANSWER_MAX_LENGTH = 200;
 export const MAX_INTERESTS = 8;
@@ -89,6 +92,17 @@ const bioSchema = z
   .string()
   .trim()
   .max(BIO_MAX_LENGTH, `Keep your bio to ${BIO_MAX_LENGTH} characters or fewer.`)
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
+
+// Needs the member's consent for that field. An empty string or null clears it.
+const selfDescriptionSchema = z
+  .string()
+  .trim()
+  .max(
+    SELF_DESCRIPTION_MAX_LENGTH,
+    `Keep this to ${SELF_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
+  )
   .transform((value) => (value === '' ? null : value))
   .nullable();
 
@@ -171,6 +185,8 @@ export const updateProfileBodySchema = z
     interests: interestsSchema.optional(),
     availability: availabilitySchema.optional(),
     visibility: visibilitySchema.optional(),
+    gender: selfDescriptionSchema.optional(),
+    orientation: selfDescriptionSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'Send at least one thing to change.',
@@ -186,6 +202,9 @@ export interface MyProfile {
   interests: string[];
   availability: AvailabilitySlot[];
   visibility: FieldVisibility;
+  // Special category data: only ever sent to the member themselves, and null without consent.
+  gender: string | null;
+  orientation: string | null;
 }
 
 // Response of GET /me and PATCH /me. `profile` is null until the member has created one.

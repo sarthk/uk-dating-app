@@ -8,7 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { AuthHasher } from '../src/auth/auth-hasher.js';
 import { SessionTokens } from '../src/auth/session-tokens.js';
 import { DatabaseService } from '../src/database/database.service.js';
-import { PROMPT_QUESTIONS } from '@uk-dating-app/shared';
+import { CONSENT_WORDING_VERSION, PROMPT_QUESTIONS } from '@uk-dating-app/shared';
 import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
 describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () => {
@@ -91,6 +91,8 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
         interests: [],
         availability: [],
         visibility: { gender: 'only_me', orientation: 'only_me' },
+        gender: null,
+        orientation: null,
       },
     });
     expect((await get(id)).body).toEqual(response.body);
@@ -189,6 +191,108 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
     expect((await patch(id, { visibility: { age: 'everyone' } })).status).toBe(400);
     expect((await patch(id, { visibility: {} })).status).toBe(400);
     expect((await get(id)).body.profile.visibility.gender).toBe('matches');
+  });
+
+  describe('gender and orientation', () => {
+    const consent = async (userId: string, kinds: object) =>
+      request(app.getHttpServer())
+        .put('/consents')
+        .set('Authorization', `Bearer ${await tokens.issueMember(userId)}`)
+        .send({ wordingVersion: CONSENT_WORDING_VERSION, face_check: false, ...kinds });
+
+    const stored = async (userId: string) =>
+      (
+        await testDb.client.query(
+          'SELECT gender_encrypted, orientation_encrypted FROM profile_private WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0];
+
+    it('refuses a value without a current consent and stores nothing', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      const response = await patch(id, { gender: 'woman' });
+      expect(response.status).toBe(403);
+      expect(JSON.stringify(response.body)).not.toContain('woman');
+      expect(await stored(id)).toBeUndefined();
+      // Only gender is consented to: orientation is still refused.
+      await consent(id, { gender: true, orientation: false });
+      expect((await patch(id, { orientation: 'bi' })).status).toBe(403);
+      expect(await stored(id)).toBeUndefined();
+    });
+
+    it('stores each value encrypted, changes one at a time and returns them to the owner', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      await consent(id, { gender: true, orientation: true });
+
+      const first = await patch(id, { gender: '  non-binary ' });
+      expect(first.status).toBe(200);
+      expect(first.body.profile).toMatchObject({ gender: 'non-binary', orientation: null });
+      const second = await patch(id, { orientation: 'bisexual' });
+      expect(second.body.profile).toMatchObject({ gender: 'non-binary', orientation: 'bisexual' });
+      expect((await get(id)).body.profile).toMatchObject({
+        gender: 'non-binary',
+        orientation: 'bisexual',
+      });
+
+      const row = await stored(id);
+      expect(row.gender_encrypted.toString('utf8')).not.toContain('non-binary');
+      expect(row.orientation_encrypted.toString('utf8')).not.toContain('bisexual');
+    });
+
+    it('clears a value with null or an empty string, and needs no consent to do so', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      await consent(id, { gender: true, orientation: true });
+      await patch(id, { gender: 'woman', orientation: 'straight' });
+      await consent(id, { gender: false, orientation: false });
+      expect((await patch(id, { gender: null })).status).toBe(200);
+      expect((await patch(id, { orientation: '' })).status).toBe(200);
+      expect(await stored(id)).toEqual({ gender_encrypted: null, orientation_encrypted: null });
+    });
+
+    it('deletes the value when consent is withdrawn and does not bring it back', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      await consent(id, { gender: true, orientation: true });
+      await patch(id, { gender: 'woman', orientation: 'straight' });
+
+      await consent(id, { gender: false, orientation: true });
+      expect((await stored(id)).gender_encrypted).toBeNull();
+      expect((await stored(id)).orientation_encrypted).not.toBeNull();
+      await consent(id, { gender: true, orientation: true });
+      expect((await get(id)).body.profile).toMatchObject({
+        gender: null,
+        orientation: 'straight',
+      });
+    });
+
+    it('hides a value whose consent no longer counts, such as one given under old wording', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      await consent(id, { gender: true, orientation: true });
+      await patch(id, { gender: 'woman' });
+      await testDb.client.query("UPDATE member_consents SET wording_version = 'old'");
+      expect((await get(id)).body.profile.gender).toBeNull();
+    });
+
+    it("needs a profile first and never shows one member the other member's values", async () => {
+      const alice = await insertUser();
+      const bob = await insertUser();
+      await consent(alice, { gender: true, orientation: true });
+      expect((await patch(alice, { gender: 'woman' })).status).toBe(422);
+
+      await patch(alice, { displayName: 'Alice', goal: 'long-term', gender: 'woman' });
+      await consent(bob, { gender: true, orientation: true });
+      await patch(bob, { displayName: 'Bob', goal: 'long-term' });
+      expect((await get(bob)).body.profile.gender).toBeNull();
+    });
+
+    it('rejects a value that is too long', async () => {
+      const id = await insertUser();
+      expect((await patch(id, { gender: 'x'.repeat(41) })).status).toBe(400);
+    });
   });
 
   it('rejects an invalid list without changing the saved profile', async () => {

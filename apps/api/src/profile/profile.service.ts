@@ -8,12 +8,17 @@ import {
   UpdateProfileBody,
 } from '@uk-dating-app/shared';
 import type { Pool, PoolClient } from 'pg';
+import type { ConsentService } from '../consent/consent.service.js';
+import type { FieldKeyProvider } from '../crypto/field-encryption.js';
+import { getPrivateProfile, savePrivateField } from '../database/special-category.js';
 import { withUser } from '../database/with-user.js';
 
 export type UpdateProfileResult =
   | { outcome: 'updated'; me: MeResponse }
   // First save of a profile: a display name and a goal are both needed to create it.
   | { outcome: 'incomplete' }
+  // Gender or orientation was sent without a current consent for it.
+  | { outcome: 'consent_needed'; field: 'gender' | 'orientation' }
   | { outcome: 'no_such_member' };
 
 interface MeRow {
@@ -28,7 +33,12 @@ interface MeRow {
   visibility: Partial<FieldVisibility> | null;
 }
 
-function toMe(row: MeRow): MeResponse {
+interface PrivateValues {
+  gender: string | null;
+  orientation: string | null;
+}
+
+function toMe(row: MeRow, special: PrivateValues): MeResponse {
   return {
     id: row.id,
     status: row.status,
@@ -43,6 +53,7 @@ function toMe(row: MeRow): MeResponse {
             interests: row.interests ?? [],
             availability: row.availability ?? [],
             visibility: { ...DEFAULT_FIELD_VISIBILITY, ...row.visibility },
+            ...special,
           },
   };
 }
@@ -62,7 +73,7 @@ async function readMe(client: PoolClient, userId: string): Promise<MeRow | null>
 // Every column a member may change, with the cast Postgres needs for its value. Column names come
 // from this list only, never from the request.
 const EDITABLE: ReadonlyArray<{
-  key: keyof UpdateProfileBody;
+  key: Exclude<keyof UpdateProfileBody, 'gender' | 'orientation'>;
   column: string;
   cast: string;
   toParam: (value: unknown) => unknown;
@@ -88,18 +99,43 @@ const EDITABLE: ReadonlyArray<{
 // A member's own profile. Everything runs as that member (withUser), so row-level security, not
 // just this code, stops it touching anyone else's rows. Nothing here is ever logged.
 export class ProfileService {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly keys: FieldKeyProvider,
+    private readonly consents: Pick<ConsentService, 'current'>,
+  ) {}
 
-  getMe(userId: string): Promise<MeResponse | null> {
+  // Gender and orientation are shown only while the member's consent for that field counts.
+  private async readSpecial(
+    client: PoolClient,
+    userId: string,
+    consented: { gender: boolean; orientation: boolean },
+  ): Promise<PrivateValues> {
+    const stored = await getPrivateProfile(client, this.keys, userId);
+    return {
+      gender: consented.gender ? stored.gender : null,
+      orientation: consented.orientation ? stored.orientation : null,
+    };
+  }
+
+  async getMe(userId: string): Promise<MeResponse | null> {
+    const consented = await this.consents.current(userId);
     return withUser(this.pool, userId, async (client) => {
       const row = await readMe(client, userId);
-      return row === null ? null : toMe(row);
+      return row === null ? null : toMe(row, await this.readSpecial(client, userId, consented));
     });
   }
 
   // Changes only the fields sent. The first save creates the profile and so needs a display name
   // and a goal; after that either can be changed but the goal can never be removed.
-  updateMe(userId: string, body: UpdateProfileBody): Promise<UpdateProfileResult> {
+  async updateMe(userId: string, body: UpdateProfileBody): Promise<UpdateProfileResult> {
+    const consented = await this.consents.current(userId);
+    // Clearing a field needs no consent; setting one does.
+    for (const field of ['gender', 'orientation'] as const) {
+      if (typeof body[field] === 'string' && !consented[field]) {
+        return { outcome: 'consent_needed', field };
+      }
+    }
     return withUser(this.pool, userId, async (client) => {
       const current = await readMe(client, userId);
       if (current === null) {
@@ -122,7 +158,7 @@ export class ProfileService {
              SET ${sent.map((field) => `${field.column} = ${field.combine?.(`profiles.${field.column}`, `EXCLUDED.${field.column}`) ?? `EXCLUDED.${field.column}`}`).join(', ')}`,
           params,
         );
-      } else {
+      } else if (sent.length > 0) {
         await client.query(
           `UPDATE profiles
            SET ${sent.map((field, index) => `${field.column} = ${field.combine?.(field.column, value(index)) ?? value(index)}`).join(', ')}
@@ -131,10 +167,19 @@ export class ProfileService {
         );
       }
 
+      for (const field of ['gender', 'orientation'] as const) {
+        if (body[field] !== undefined) {
+          await savePrivateField(client, this.keys, userId, field, body[field]);
+        }
+      }
+
       const updated = await readMe(client, userId);
       return updated === null
         ? ({ outcome: 'no_such_member' } as const)
-        : ({ outcome: 'updated', me: toMe(updated) } as const);
+        : ({
+            outcome: 'updated',
+            me: toMe(updated, await this.readSpecial(client, userId, consented)),
+          } as const);
     });
   }
 }
