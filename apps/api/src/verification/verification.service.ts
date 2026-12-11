@@ -69,7 +69,8 @@ export class VerificationService {
   // Stores the vendor's result for a session, once. Only a session that has no result yet is
   // changed, so a repeated or forged delivery cannot flip an earlier answer. A pass makes a pending
   // member verified (a suspended member stays suspended); a fail adds the check to the review
-  // queue; an under-18 age estimate also suspends a pending member until a person has looked. It is one statement, so a crash cannot leave a result without its follow-up.
+  // queue; an under-18 age estimate also suspends a pending or an already verified member (an earlier pass in
+  // another session does not outweigh it) until a person has looked. It is one statement, so a crash cannot leave a result without its follow-up.
   // A session older than RESULT_ACCEPT_SECONDS is closed off: a late result is not recorded.
   // Returns false when there was nothing to record.
   async recordResult(verificationId: string, outcome: VerificationOutcome): Promise<boolean> {
@@ -90,7 +91,7 @@ export class VerificationService {
        ),
        suspended AS (
          UPDATE users SET status = 'suspended'
-          WHERE $5::boolean AND status = 'pending' AND id IN (SELECT user_id FROM recorded)
+          WHERE $5::boolean AND status IN ('pending', 'verified') AND id IN (SELECT user_id FROM recorded)
           RETURNING id
        ),
        queued AS (
