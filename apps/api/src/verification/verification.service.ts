@@ -7,6 +7,8 @@ export const FACE_CHECK_METHOD = 'face_check';
 // Each session is a paid vendor call, so one member can only start a few an hour.
 export const MAX_SESSIONS_PER_HOUR = 5;
 const WINDOW_SECONDS = 60 * 60;
+// A vendor session lasts 15 minutes; a result is accepted for that plus a 15-minute grace period for slow delivery.
+export const RESULT_ACCEPT_SECONDS = 30 * 60;
 
 export type StartSessionResult =
   | { outcome: 'started'; sessionUrl: string; expiresInSeconds: number }
@@ -68,6 +70,7 @@ export class VerificationService {
   // changed, so a repeated or forged delivery cannot flip an earlier answer. A pass makes a pending
   // member verified (a suspended member stays suspended); a fail adds the check to the review
   // queue; an under-18 age estimate also suspends a pending member until a person has looked. It is one statement, so a crash cannot leave a result without its follow-up.
+  // A session older than RESULT_ACCEPT_SECONDS is closed off: a late result is not recorded.
   // Returns false when there was nothing to record.
   async recordResult(verificationId: string, outcome: VerificationOutcome): Promise<boolean> {
     const passed = outcome === 'passed';
@@ -77,6 +80,7 @@ export class VerificationService {
          UPDATE verifications
             SET result_encrypted = $2, checked_at = now()
           WHERE id = $1 AND method = $3 AND result_encrypted IS NULL
+            AND created_at > now() - make_interval(secs => $6)
           RETURNING id, user_id
        ),
        verified AS (
@@ -101,6 +105,7 @@ export class VerificationService {
         FACE_CHECK_METHOD,
         passed,
         underAge,
+        RESULT_ACCEPT_SECONDS,
       ],
     );
     return (rows[0]?.recorded ?? 0) > 0;
