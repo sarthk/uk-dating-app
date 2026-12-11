@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { ConsentApiError } from '../src/api/consent-client';
 import { useConsentClient } from '../src/api/consent-client-context';
@@ -35,23 +35,56 @@ const ITEMS: ConsentItem[] = [
 
 export default function ConsentScreen() {
   const router = useRouter();
+  const [attempt, setAttempt] = useState(0);
   const client = useConsentClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [choices, setChoices] = useState<ConsentChoices>({
-    gender: false,
-    orientation: false,
-    faceCheck: false,
+  // `null` until the member's current choices have loaded: a new member loads all off, a returning
+  // member loads what they agreed to, so pressing Continue never withdraws consent by accident.
+  const [choices, setChoices] = useState<ConsentChoices | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Held in a ref so a new router object on re-render never reloads (and resets) the choices.
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
   });
 
+  useEffect(() => {
+    const session = getSession();
+    if (session === null || session.outcome !== 'member') {
+      routerRef.current.replace('/phone');
+      return;
+    }
+    let ignore = false;
+    client.load(session.token).then(
+      (loaded) => {
+        if (!ignore) setChoices(loaded);
+      },
+      (caught: unknown) => {
+        if (ignore) return;
+        if (caught instanceof ConsentApiError && caught.kind === 'session_expired') {
+          setSession(null);
+        }
+        setLoadError(
+          caught instanceof ConsentApiError
+            ? caught.message
+            : 'We could not load your choices just now. Please try again shortly.',
+        );
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [client, attempt]);
+
   function toggle(kind: ConsentKind, value: boolean) {
-    setChoices((current) => ({ ...current, [kind]: value }));
+    setChoices((current) => (current === null ? current : { ...current, [kind]: value }));
   }
 
   // The choices are sent to the API first: the server's record is what lets a face check start.
   async function next() {
     const session = getSession();
-    if (session === null || session.outcome !== 'member') {
+    if (session === null || session.outcome !== 'member' || choices === null) {
       router.replace('/phone');
       return;
     }
@@ -73,6 +106,38 @@ export default function ConsentScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (choices === null) {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.title} accessibilityRole="header">
+          Your choices about sensitive information
+        </Text>
+        {loadError === null ? (
+          <Text style={styles.body} accessibilityLiveRegion="polite">
+            Loading your choices…
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.error} accessibilityRole="alert">
+              {loadError}
+            </Text>
+            <Pressable
+              style={styles.button}
+              onPress={() => {
+                setLoadError(null);
+                setAttempt((count) => count + 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.buttonText}>Try again</Text>
+            </Pressable>
+          </>
+        )}
+      </ScrollView>
+    );
   }
 
   return (

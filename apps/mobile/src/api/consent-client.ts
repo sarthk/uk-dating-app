@@ -20,6 +20,8 @@ export class ConsentApiError extends Error {
 }
 
 export interface ConsentClient {
+  // Reads the choices that currently count for the member, so the screen starts from them.
+  load(memberToken: string): Promise<ConsentChoices>;
   // Records the member's answer for every kind: true gives consent, false withdraws it.
   save(memberToken: string, choices: ConsentChoices): Promise<ConsentState>;
 }
@@ -30,6 +32,7 @@ interface ConsentClientOptions {
 }
 
 const UNAVAILABLE = 'We could not save your choices just now. Please try again shortly.';
+const LOAD_UNAVAILABLE = 'We could not load your choices just now. Please try again shortly.';
 
 // The app names the face check `faceCheck`; the API names it `face_check`.
 function toApiChoices(choices: ConsentChoices): ApiConsentChoices {
@@ -45,6 +48,31 @@ export function createConsentClient(options: ConsentClientOptions = {}): Consent
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return {
+    async load(memberToken) {
+      let response: Response;
+      try {
+        response = await fetchImpl(`${baseUrl}/consents`, {
+          headers: { Authorization: `Bearer ${memberToken}` },
+        });
+      } catch {
+        throw new ConsentApiError(
+          'unavailable',
+          'We could not reach the service. Check your connection and try again.',
+        );
+      }
+      if (response.status === 200) {
+        const state = (await response.json()) as ConsentState;
+        return {
+          gender: state.gender === true,
+          orientation: state.orientation === true,
+          faceCheck: state.face_check === true,
+        };
+      }
+      if (response.status === 401) {
+        throw new ConsentApiError('session_expired', 'Please sign in again.');
+      }
+      throw new ConsentApiError('unavailable', LOAD_UNAVAILABLE);
+    },
     async save(memberToken, choices) {
       let response: Response;
       try {
