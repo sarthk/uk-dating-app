@@ -18,11 +18,18 @@ import { MAX_PHOTO_BYTES } from '../src/photos/photo-image.js';
 import { withUser } from '../src/database/with-user.js';
 import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
-const jpeg = (extra = 0, marker = '') =>
+// A small valid JPEG: JFIF header, then the scan, then the end marker.
+const jpeg = (extra = 0, marker = '', exif = '') =>
   Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+    Buffer.from('JFIF' + '\0'.repeat(10)),
+    ...(exif
+      ? [Buffer.from([0xff, 0xe1, 0x00, exif.length + 8]), Buffer.from(`Exif\0\0${exif}`)]
+      : []),
+    Buffer.from([0xff, 0xda]),
     Buffer.from(marker),
-    randomBytes(16 + extra),
+    Buffer.alloc(16 + extra, 1),
+    Buffer.from([0xff, 0xd9]),
   ]);
 
 describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
@@ -111,6 +118,22 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
     const seventh = await upload(userId, jpeg());
     expect(seventh.status).toBe(409);
     expect(storage.size).toBe(filesBefore);
+  });
+
+  it('stores the photo without its EXIF location, and refuses a damaged file', async () => {
+    const userId = await insertUser();
+    const res = await upload(userId, jpeg(0, '', 'GPS-LEEDS'));
+    expect(res.status).toBe(201);
+    const { rows } = await testDb.client.query<{ url: string }>(
+      'SELECT url FROM photos WHERE id = $1',
+      [res.body.id],
+    );
+    const stored = storage.read((rows[0] as { url: string }).url.replace('mock-photos://', ''));
+    expect(stored?.toString('latin1')).not.toContain('GPS-LEEDS');
+    expect(stored?.subarray(0, 4)).toEqual(Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+
+    const damaged = await upload(userId, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]));
+    expect(damaged.status).toBe(400);
   });
 
   it('refuses empty, non-image and oversized uploads', async () => {

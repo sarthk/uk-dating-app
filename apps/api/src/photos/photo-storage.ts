@@ -28,6 +28,10 @@ export class MockPhotoStorage implements PhotoStorage {
     return this.files.has(key);
   }
 
+  read(key: string): Buffer | undefined {
+    return this.files.get(key)?.bytes;
+  }
+
   get size(): number {
     return this.files.size;
   }

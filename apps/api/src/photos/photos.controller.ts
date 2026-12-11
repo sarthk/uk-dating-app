@@ -13,7 +13,7 @@ import {
 import type { Request } from 'express';
 import { type CurrentMember, CurrentUser } from '../auth/current-user.js';
 import { MemberAuthGuard } from '../auth/member-auth.guard.js';
-import { detectPhotoType, MAX_PHOTO_BYTES } from './photo-image.js';
+import { detectPhotoType, MAX_PHOTO_BYTES, stripPhotoMetadata } from './photo-image.js';
 import { type UploadedPhoto, PhotosService } from './photos.service.js';
 
 const TOO_BIG = `That photo is too big. Please choose one under ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`;
@@ -50,8 +50,12 @@ export class PhotosController {
     if (type === null) {
       throw new UnsupportedMediaTypeException('Please use a JPEG, PNG or WebP photo.');
     }
+    const clean = stripPhotoMetadata(bytes, type);
+    if (clean === null) {
+      throw new BadRequestException('We could not read that photo. Please choose another.');
+    }
     try {
-      const result = await this.photos.upload(member.userId, bytes, type);
+      const result = await this.photos.upload(member.userId, clean, type);
       if (result.outcome === 'full') {
         throw new ConflictException('You already have 6 photos. Remove one to add another.');
       }
