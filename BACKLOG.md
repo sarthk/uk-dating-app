@@ -50,7 +50,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 
 ## Phase 3 — Profiles and matching
 
-- [ ] **T09 Profile API and screens.** Depends on T08.
+- [x] **T09 Profile API and screens.** Depends on T08. PR: https://github.com/sarthk/uk-dating-app/pull/44
   - [x] T09.1 `GET /me` and `PATCH /me` with validation; relationship goal required.
   - [x] T09.2 Prompts, interests and availability fields.
   - [x] T09.3a Per-field visibility settings for gender and orientation (everyone, matches, only me; default only me): shared schema and a pure `canViewerSee` rule, saved and returned by `PATCH /me` and `GET /me`; tests.
