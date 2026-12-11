@@ -171,11 +171,10 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
     expect(ai.body.moderationStatus).toBe('rejected');
     expect(unsafe.body.moderationStatus).toBe('rejected');
     expect(storage.size).toBe(files);
-    const { rows } = await testDb.client.query<{ ai_generated_score: string }>(
-      'SELECT ai_generated_score FROM photos WHERE id = $1',
-      [ai.body.id],
-    );
-    expect(Number(rows[0]?.ai_generated_score)).toBeCloseTo(0.95);
+    const { rows } = await testDb.client.query('SELECT id FROM photos WHERE id = ANY($1)', [
+      [ai.body.id, unsafe.body.id],
+    ]);
+    expect(rows).toEqual([]);
     // A verified viewer reads only approved photos (policy photos_select_verified_approved).
     await testDb.client.query("UPDATE users SET status = 'verified' WHERE id = ANY($1)", [
       [userId, viewer],
@@ -187,15 +186,33 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
     expect(seen.rows.map((r) => r.id)).toEqual([clean.body.id]);
   });
 
-  it('keeps a photo pending, and unseen, when moderation is unavailable', async () => {
+  it('frees the slot of every rejected photo, so a clean one is still accepted', async () => {
     const userId = await insertUser();
+    const files = storage.size;
+    for (let i = 0; i < 6; i += 1) {
+      expect((await upload(userId, jpeg(0, 'UNSAFE'))).body.moderationStatus).toBe('rejected');
+    }
+    const clean = await upload(userId, jpeg());
+    expect(clean.status).toBe(201);
+    expect(clean.body).toMatchObject({ position: 1, moderationStatus: 'approved' });
+    expect(storage.size).toBe(files + 1);
+  });
+
+  it('keeps nothing and asks the member to retry when moderation is unavailable', async () => {
+    const userId = await insertUser();
+    const files = storage.size;
     moderationDown = true;
     try {
       const res = await upload(userId, jpeg());
-      expect(res.status).toBe(201);
-      expect(res.body.moderationStatus).toBe('pending');
+      expect(res.status).toBe(503);
     } finally {
       moderationDown = false;
     }
+    const { rows } = await testDb.client.query('SELECT id FROM photos WHERE user_id = $1', [
+      userId,
+    ]);
+    expect(rows).toEqual([]);
+    expect(storage.size).toBe(files);
+    expect((await upload(userId, jpeg())).status).toBe(201);
   });
 });

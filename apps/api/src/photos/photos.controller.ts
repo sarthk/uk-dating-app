@@ -57,7 +57,7 @@ export class PhotosController {
     try {
       const result = await this.photos.upload(member.userId, clean, type);
       if (result.outcome === 'full') {
-        throw new ConflictException('You already have 6 photos. Remove one to add another.');
+        throw new ConflictException('You already have 6 photos.');
       }
       return result.photo;
     } catch (error) {

@@ -1,4 +1,7 @@
-import { launchImageLibraryAsync } from 'expo-image-picker';
+import {
+  launchImageLibraryAsync,
+  UIImagePickerPreferredAssetRepresentationMode,
+} from 'expo-image-picker';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PhotosApiError, type UploadedPhoto } from '../src/api/photos-client';
@@ -67,6 +70,8 @@ export default function PhotosScreen() {
         allowsMultipleSelection: true,
         selectionLimit: room,
         quality: 1,
+        // iPhones save HEIC, which the API refuses; this makes iOS hand over a JPEG instead.
+        preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
       if (picked.canceled) return;
       const assets = picked.assets.slice(0, room);

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { withUser } from '../database/with-user.js';
 import type { PhotoImageType } from './photo-image.js';
@@ -33,22 +34,32 @@ export class PhotosService {
   }
 
   // Moderation runs with the service role (the plain pool): members cannot change their own status.
-  // If the moderator fails the photo stays `pending`, which is never shown to anyone.
+  // A rejected photo, or one the moderator could not check, is deleted with its file so it never
+  // keeps a slot; in the second case the member is asked to try again.
   private async moderate(photo: UploadedPhoto, key: string, bytes: Buffer): Promise<UploadedPhoto> {
     let outcome;
     try {
       outcome = decidePhoto(await this.moderator.review(bytes));
     } catch {
-      return photo;
+      await this.discard(photo.id, key);
+      throw new ServiceUnavailableException(
+        'We could not check that photo just now. Please try again shortly.',
+      );
     }
-    await this.pool.query(
-      'UPDATE photos SET moderation_status = $2, ai_generated_score = $3 WHERE id = $1',
-      [photo.id, outcome.moderationStatus, outcome.aiGeneratedScore],
-    );
     if (outcome.moderationStatus === 'rejected') {
-      await this.storage.remove(key).catch(() => undefined);
+      await this.discard(photo.id, key);
+    } else {
+      await this.pool.query(
+        'UPDATE photos SET moderation_status = $2, ai_generated_score = $3 WHERE id = $1',
+        [photo.id, outcome.moderationStatus, outcome.aiGeneratedScore],
+      );
     }
     return { ...photo, moderationStatus: outcome.moderationStatus };
+  }
+
+  private async discard(id: string, key: string): Promise<void> {
+    await this.pool.query('DELETE FROM photos WHERE id = $1', [id]);
+    await this.storage.remove(key).catch(() => undefined);
   }
 
   private async add(

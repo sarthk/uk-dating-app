@@ -9,6 +9,7 @@ import PhotosScreen from '../app/photos';
 const mockPick = jest.fn<(options: Record<string, unknown>) => Promise<unknown>>();
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: (options: Record<string, unknown>) => mockPick(options),
+  UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
 }));
 
 const photo = (id: string, moderationStatus: UploadedPhoto['moderationStatus']): UploadedPhoto => ({
@@ -65,7 +66,11 @@ describe('PhotosScreen', () => {
     expect(upload).toHaveBeenCalledTimes(3);
     expect(upload.mock.calls[0]?.[0]).toBe('member-token');
     expect(mockPick).toHaveBeenCalledWith(
-      expect.objectContaining({ allowsMultipleSelection: true, selectionLimit: 6 }),
+      expect.objectContaining({
+        allowsMultipleSelection: true,
+        selectionLimit: 6,
+        preferredAssetRepresentationMode: 'compatible',
+      }),
     );
     expect(screen.getByLabelText('Photo 1: Approved')).toBeTruthy();
     expect(screen.getByLabelText('Photo 2: Checking')).toBeTruthy();

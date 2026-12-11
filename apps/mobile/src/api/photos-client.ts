@@ -44,7 +44,7 @@ const FAILURES: Record<number, [PhotosApiErrorKind, string]> = {
     'not_allowed',
     'Your account cannot do that just now. If you think this is a mistake, please contact support.',
   ],
-  409: ['full', 'You already have 6 photos. Remove one to add another.'],
+  409: ['full', 'You already have 6 photos.'],
   413: ['too_big', 'That photo is too big. Please choose one under 5 MB.'],
   415: ['unsupported', 'Please use a JPEG, PNG or WebP photo.'],
 };
