@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { MeResponse } from '@uk-dating-app/shared';
+import type { ConsentChoices } from '../src/auth/consent';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import type { ConsentClient } from '../src/api/consent-client';
+import { ConsentClientProvider } from '../src/api/consent-client-context';
 import { ProfileApiError, type ProfileClient } from '../src/api/profile-client';
 import { ProfileClientProvider } from '../src/api/profile-client-context';
 import { getSession, setSession } from '../src/auth/session';
@@ -28,13 +31,29 @@ const baseProfile = {
 const existing: MeResponse = { id: 'm1', status: 'verified', profile: baseProfile };
 const newMember: MeResponse = { id: 'm1', status: 'pending', profile: null };
 
+const noConsent: ConsentChoices = { gender: false, orientation: false, faceCheck: false };
+
+function consentsOf(choices: ConsentChoices): ConsentClient {
+  return {
+    load: jest.fn<ConsentClient['load']>().mockResolvedValue(choices),
+    save: jest.fn<ConsentClient['save']>(),
+  };
+}
+
+function withClients(profile: ProfileClient, consents: ConsentClient = consentsOf(noConsent)) {
+  return ({ children }: { children: ReactNode }) => (
+    <ConsentClientProvider client={consents}>
+      <ProfileClientProvider client={profile}>{children}</ProfileClientProvider>
+    </ConsentClientProvider>
+  );
+}
+
 async function renderWith(
   load: ProfileClient['load'],
   save: ProfileClient['save'] = jest.fn<ProfileClient['save']>().mockResolvedValue(existing),
+  consents: ConsentClient = consentsOf(noConsent),
 ): Promise<void> {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <ProfileClientProvider client={{ load, save }}>{children}</ProfileClientProvider>
-  );
+  const wrapper = withClients({ load, save }, consents);
   await render(<ProfileScreen />, { wrapper });
   await screen.findByRole('button', { name: 'Save' });
 }
@@ -208,11 +227,7 @@ describe('ProfileScreen', () => {
       .fn<ProfileClient['load']>()
       .mockRejectedValueOnce(new ProfileApiError('unavailable', 'We could not load your profile.'))
       .mockResolvedValue(existing);
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ProfileClientProvider client={{ load, save: jest.fn<ProfileClient['save']>() }}>
-        {children}
-      </ProfileClientProvider>
-    );
+    const wrapper = withClients({ load, save: jest.fn<ProfileClient['save']>() });
     await render(<ProfileScreen />, { wrapper });
 
     expect(await screen.findByRole('alert')).toBeTruthy();
@@ -224,14 +239,40 @@ describe('ProfileScreen', () => {
     setSession(null);
     const load = loading(existing);
     await render(<ProfileScreen />, {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <ProfileClientProvider client={{ load, save: jest.fn<ProfileClient['save']>() }}>
-          {children}
-        </ProfileClientProvider>
-      ),
+      wrapper: withClients({ load, save: jest.fn<ProfileClient['save']>() }),
     });
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/phone'));
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('hides gender and orientation, and never sends them, without consent', async () => {
+    const save = jest.fn<ProfileClient['save']>().mockResolvedValue(existing);
+    await renderWith(loading(existing), save);
+
+    expect(screen.queryByLabelText('Gender')).toBeNull();
+    expect(screen.queryByLabelText('Sexual orientation')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Your profile is saved.');
+    expect(save.mock.calls[0]?.[1]).not.toHaveProperty('gender');
+    expect(save.mock.calls[0]?.[1]).not.toHaveProperty('orientation');
+  });
+
+  it('shows and saves each field the member has consented to, in their own words', async () => {
+    const save = jest.fn<ProfileClient['save']>().mockResolvedValue(existing);
+    const consents = consentsOf({ ...noConsent, gender: true });
+    await renderWith(
+      loading({ ...existing, profile: { ...baseProfile, gender: 'Non-binary' } }),
+      save,
+      consents,
+    );
+
+    expect(screen.getByLabelText('Gender').props.value).toBe('Non-binary');
+    expect(screen.queryByLabelText('Sexual orientation')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Gender'), ' Woman ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Your profile is saved.');
+    expect(save.mock.calls[0]?.[1]).toMatchObject({ gender: 'Woman' });
+    expect(save.mock.calls[0]?.[1]).not.toHaveProperty('orientation');
   });
 });

@@ -9,12 +9,14 @@ import {
   MAX_PROMPTS,
   PROMPT_ANSWER_MAX_LENGTH,
   PROMPT_QUESTIONS,
+  SELF_DESCRIPTION_MAX_LENGTH,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
   type RelationshipGoal,
 } from '@uk-dating-app/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useConsentClient } from '../src/api/consent-client-context';
 import { ProfileApiError } from '../src/api/profile-client';
 import { useProfileClient } from '../src/api/profile-client-context';
 import { getSession, setSession } from '../src/auth/session';
@@ -41,6 +43,7 @@ const slotKey = (day: string, part: string) => `${day}:${part}`;
 export default function ProfileScreen() {
   const router = useRouter();
   const client = useProfileClient();
+  const consentClient = useConsentClient();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -52,6 +55,11 @@ export default function ProfileScreen() {
   // ponytail: interests are one comma-separated box; tappable chips would be easier to edit.
   const [interestsText, setInterestsText] = useState('');
   const [slots, setSlots] = useState<ReadonlySet<string>>(new Set());
+  // Gender and orientation are special category data: the boxes only appear once the member has
+  // consented to that field. ponytail: if consents cannot be loaded the boxes stay hidden.
+  const [consented, setConsented] = useState({ gender: false, orientation: false });
+  const [gender, setGender] = useState('');
+  const [orientation, setOrientation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,9 +76,16 @@ export default function ProfileScreen() {
       return;
     }
     let ignore = false;
-    client.load(session.token).then(
-      (me) => {
+    const consents = consentClient.load(session.token).catch(() => null);
+    Promise.all([client.load(session.token), consents]).then(
+      ([me, choices]) => {
         if (ignore) return;
+        setConsented({
+          gender: choices?.gender === true,
+          orientation: choices?.orientation === true,
+        });
+        setGender(me.profile?.gender ?? '');
+        setOrientation(me.profile?.orientation ?? '');
         setDisplayName(me.profile?.displayName ?? '');
         setBio(me.profile?.bio ?? '');
         setGoal(me.profile?.goal ?? null);
@@ -96,7 +111,7 @@ export default function ProfileScreen() {
     return () => {
       ignore = true;
     };
-  }, [client, attempt]);
+  }, [client, consentClient, attempt]);
 
   async function save() {
     const session = getSession();
@@ -117,6 +132,8 @@ export default function ProfileScreen() {
         .split(',')
         .map((interest) => interest.trim())
         .filter((interest) => interest !== ''),
+      ...(consented.gender ? { gender } : {}),
+      ...(consented.orientation ? { orientation } : {}),
       availability: DAYS_OF_WEEK.flatMap((day) =>
         DAY_PARTS.filter((part) => slots.has(slotKey(day, part))).map((part) => ({ day, part })),
       ),
@@ -285,6 +302,32 @@ export default function ProfileScreen() {
           </View>
         ))}
       </View>
+      {consented.gender && (
+        <View style={styles.field}>
+          <Text style={styles.label}>Gender</Text>
+          <TextInput
+            style={styles.input}
+            value={gender}
+            onChangeText={setGender}
+            maxLength={SELF_DESCRIPTION_MAX_LENGTH}
+            accessibilityLabel="Gender"
+            accessibilityHint="Optional. In your own words. Only you can see this for now"
+          />
+        </View>
+      )}
+      {consented.orientation && (
+        <View style={styles.field}>
+          <Text style={styles.label}>Sexual orientation</Text>
+          <TextInput
+            style={styles.input}
+            value={orientation}
+            onChangeText={setOrientation}
+            maxLength={SELF_DESCRIPTION_MAX_LENGTH}
+            accessibilityLabel="Sexual orientation"
+            accessibilityHint="Optional. In your own words. Only you can see this for now"
+          />
+        </View>
+      )}
       {error !== null && (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
