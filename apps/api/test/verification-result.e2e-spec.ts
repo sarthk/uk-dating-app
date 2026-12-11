@@ -97,6 +97,20 @@ describe.skipIf(!adminUrl)('VerificationService.recordResult against a real data
     expect(await statusOf(userId)).toBe('suspended');
   });
 
+  it('an under-18 estimate from a second session suspends a member another session already verified (#34)', async () => {
+    const { userId, checkId } = await pendingCheck();
+    const second = await testDb.client.query<{ id: string }>(
+      "INSERT INTO verifications (user_id, method, vendor_ref) VALUES ($1, 'face_check', 'mock-2') RETURNING id",
+      [userId],
+    );
+    const secondId = (second.rows[0] as { id: string }).id;
+    await service.recordResult(checkId, 'passed');
+    expect(await statusOf(userId)).toBe('verified');
+    await expect(service.recordResult(secondId, 'under_age')).resolves.toBe(true);
+    expect(await statusOf(userId)).toBe('suspended');
+    expect(await queueSize(userId)).toBe(1);
+  });
+
   it('records a result only once: a repeated or contradicting delivery changes nothing', async () => {
     const { userId, checkId } = await pendingCheck();
     await service.recordResult(checkId, 'failed');
