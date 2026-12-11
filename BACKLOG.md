@@ -42,7 +42,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
   - [x] T08.1a Mobile auth API client (`requestCode`, `verifyCode`) using the shared schemas; member-safe error messages; tests.
   - [x] T08.1b Navigation skeleton (Expo Router groups for sign-in and onboarding) and the phone number screen against the client; accessibility label tests.
-  - [ ] T08.1c Code screen: verify, route to date of birth (new number) or the app (member); resend and error states; accessibility label tests.
+  - [x] T08.1c Code screen: verify, route to date of birth (new number) or the app (member); resend and error states; accessibility label tests.
   - [ ] T08.2 Date-of-birth screen and consent screens for special category data.
   - [ ] T08.3 Face check screen (mock camera step); accessibility label tests.
 
