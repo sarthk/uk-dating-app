@@ -102,6 +102,38 @@ describe.skipIf(!adminUrl)('/consents against a real database', () => {
     expect((await get(id)).body).toMatchObject({ orientation: true, face_check: true });
   });
 
+  it('deletes who they want to meet when orientation consent is withdrawn, not for gender', async () => {
+    const userId = await insertUser();
+    await testDb.client.query(
+      `INSERT INTO profile_private (user_id, match_category_encrypted, want_to_meet_encrypted)
+       VALUES ($1, '\\x01', '\\x02')`,
+      [userId],
+    );
+    const stored = async () =>
+      (
+        await testDb.client.query(
+          'SELECT match_category_encrypted, want_to_meet_encrypted FROM profile_private WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0] as {
+        match_category_encrypted: Buffer | null;
+        want_to_meet_encrypted: Buffer | null;
+      };
+    const send = async (gender: boolean, orientation: boolean) =>
+      request(app.getHttpServer())
+        .put('/consents')
+        .set('Authorization', await as(userId))
+        .send({ wordingVersion: CONSENT_WORDING_VERSION, gender, orientation, face_check: false });
+
+    await send(false, true);
+    expect((await stored()).want_to_meet_encrypted).not.toBeNull();
+    await send(true, false);
+    expect(await stored()).toEqual({
+      match_category_encrypted: null,
+      want_to_meet_encrypted: null,
+    });
+  });
+
   it('is idempotent: repeating a choice adds no second record', async () => {
     const id = await insertUser();
     await put(id, choose(true, true, true));

@@ -3,9 +3,11 @@ import { readdirSync } from 'node:fs';
 import { EnvFieldKeyProvider, FieldDecryptionError } from '../src/crypto/field-encryption.js';
 import { runMigrations } from '../src/database/migrate.js';
 import {
+  getMeetingPreference,
   getPrivateProfile,
   getVerificationResult,
   recordVerification,
+  saveMeetingPreference,
   savePrivateProfile,
 } from '../src/database/special-category.js';
 import {
@@ -72,6 +74,28 @@ describe.skipIf(!adminUrl)('special category data', () => {
       gender: 'man',
       orientation: null,
     });
+  });
+
+  it('stores who the member wants to meet encrypted, reads it back and can clear it', async () => {
+    const userId = await insertUser(testDb.client, 'special-meeting');
+    await expect(getMeetingPreference(testDb.client, provider, userId)).resolves.toBeNull();
+
+    await saveMeetingPreference(testDb.client, provider, userId, {
+      category: 'non-binary',
+      wantToMeet: ['woman', 'man'],
+    });
+    await expect(getMeetingPreference(testDb.client, provider, userId)).resolves.toEqual({
+      category: 'non-binary',
+      wantToMeet: ['man', 'woman'],
+    });
+    const raw = await rawBytes(
+      'SELECT want_to_meet_encrypted AS value FROM profile_private WHERE user_id = $1',
+      [userId],
+    );
+    expect(raw.toString('latin1')).not.toContain('woman');
+
+    await saveMeetingPreference(testDb.client, provider, userId, null);
+    await expect(getMeetingPreference(testDb.client, provider, userId)).resolves.toBeNull();
   });
 
   it('stores the verification result encrypted and reads it back', async () => {
