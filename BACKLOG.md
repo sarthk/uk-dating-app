@@ -61,8 +61,9 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T09.4d Profile editor: gender and orientation in the member's own words, each box shown and sent only with consent for that field; accessibility label tests.
   - [x] T09.4e Profile editor: who can see gender and orientation (only me, matches, everyone); accessibility label tests.
 - [ ] **T10 Photos.** Depends on T09.
-  - [ ] T10.1 Storage interface with local mock; `POST /photos`.
+  - [x] T10.1 Storage interface with local mock; `POST /photos` (raw JPEG, PNG or WebP body up to 5 MB, type read from the file's own bytes, first free slot of 6, always starts pending).
   - [ ] T10.2 Moderation interface and mock (including AI-generated score); rejected photos never served.
+  - [ ] T10.2b Strip EXIF and location metadata from each photo before it is stored (re-encode); must be done before any real storage adapter is wired.
   - [ ] T10.3 Mobile photo picker for 3–6 photos.
 - [ ] **T11 Preferences.** Depends on T09.
   - [ ] T11.1 Preferences API: age range, distance, goals, two dealbreakers.
