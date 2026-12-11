@@ -1,6 +1,6 @@
 // Explicit consent for each kind of special category data (UK GDPR Article 9), asked separately
-// and never pre-ticked. Held in memory only for now: nothing is sent or stored until the profile
-// and face check work can honour it, and nothing here is ever logged.
+// and never pre-ticked. The API records each choice (PUT /consents) and is what the server relies
+// on; this in-memory copy only drives the screens. Nothing here is ever logged.
 export type ConsentKind = 'gender' | 'orientation' | 'faceCheck';
 
 export type ConsentChoices = Record<ConsentKind, boolean>;

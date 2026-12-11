@@ -2,7 +2,7 @@ import type { StartVerificationResponse } from '@uk-dating-app/shared';
 import { getApiBaseUrl } from './auth-client';
 
 export type VerificationApiErrorKind =
-  'session_expired' | 'already_verified' | 'rate_limited' | 'unavailable';
+  'session_expired' | 'already_verified' | 'consent_required' | 'rate_limited' | 'unavailable';
 
 // Messages are written for members (UK English) and contain nothing from the response body
 // beyond fixed sentences, so they are safe to show and cannot leak into a log.
@@ -53,6 +53,12 @@ export function createVerificationClient(
       }
       if (response.status === 401) {
         throw new VerificationApiError('session_expired', 'Please sign in again.');
+      }
+      if (response.status === 403) {
+        throw new VerificationApiError(
+          'consent_required',
+          'We need your permission for a face check first. Please review your choices.',
+        );
       }
       if (response.status === 409) {
         throw new VerificationApiError(

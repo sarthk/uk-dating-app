@@ -1,6 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ConsentApiError } from '../src/api/consent-client';
+import { useConsentClient } from '../src/api/consent-client-context';
+import { getSession, setSession } from '../src/auth/session';
 import { setConsent, type ConsentChoices, type ConsentKind } from '../src/auth/consent';
 
 interface ConsentItem {
@@ -32,6 +35,9 @@ const ITEMS: ConsentItem[] = [
 
 export default function ConsentScreen() {
   const router = useRouter();
+  const client = useConsentClient();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<ConsentChoices>({
     gender: false,
     orientation: false,
@@ -42,9 +48,31 @@ export default function ConsentScreen() {
     setChoices((current) => ({ ...current, [kind]: value }));
   }
 
-  function next() {
-    setConsent(choices);
-    router.replace('/face-check');
+  // The choices are sent to the API first: the server's record is what lets a face check start.
+  async function next() {
+    const session = getSession();
+    if (session === null || session.outcome !== 'member') {
+      router.replace('/phone');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await client.save(session.token, choices);
+      setConsent(choices);
+      router.replace('/face-check');
+    } catch (caught) {
+      if (caught instanceof ConsentApiError && caught.kind === 'session_expired') {
+        setSession(null);
+      }
+      setError(
+        caught instanceof ConsentApiError
+          ? caught.message
+          : 'We could not save your choices just now. Please try again shortly.',
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -54,8 +82,8 @@ export default function ConsentScreen() {
       </Text>
       <Text style={styles.body}>
         The law treats these as special category data, so we ask for your clear permission for each
-        one separately. Nothing is switched on for you, and you can change your mind at any time in
-        Settings.
+        one separately. Nothing is switched on for you, and you can withdraw your permission at any
+        time.
       </Text>
       {ITEMS.map((item) => (
         <View key={item.kind} style={styles.item}>
@@ -78,11 +106,18 @@ export default function ConsentScreen() {
           Without a face check you will not be shown to other members.
         </Text>
       )}
+      {error !== null && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
       <Pressable
-        style={styles.button}
-        onPress={next}
+        style={[styles.button, busy && styles.buttonDisabled]}
+        onPress={() => void next()}
+        disabled={busy}
         accessibilityRole="button"
         accessibilityLabel="Continue"
+        accessibilityState={{ disabled: busy }}
       >
         <Text style={styles.buttonText}>Continue</Text>
       </Pressable>
@@ -97,6 +132,8 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   itemText: { flex: 1, gap: 4 },
   itemTitle: { fontSize: 19, fontWeight: '600' },
+  error: { fontSize: 17, color: '#b00020' },
+  buttonDisabled: { opacity: 0.5 },
   button: {
     backgroundColor: '#1f4fd8',
     borderRadius: 8,

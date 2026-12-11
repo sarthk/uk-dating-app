@@ -111,6 +111,7 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 
 Claude adds ideas here instead of building unrequested features.
 
+- A Settings screen where members can withdraw or change their consent for gender, orientation and the face check (the API already records withdrawal; UK GDPR Art. 7(3) says withdrawing must be as easy as giving). Not in the backlog yet.
 - **Defence in depth for row-level security (T04):** in hosted environments, connect the API as a non-superuser, non-owner role with `FORCE ROW LEVEL SECURITY` on the member tables, and give system jobs a separate role with its own policies. That way a missed `withUser` fails closed instead of bypassing the policies. Needs a decision about roles in the hosting set-up.
 
 ## 2026-12-10 — T07.1 face check session (Claude)
@@ -136,3 +137,10 @@ Claude adds ideas here instead of building unrequested features.
 - `AuthRecordRetention.sweep()` deletes `otp_challenges` (expired or closed), `otp_request_limits` (daily window over) and `under_age_lockouts` (lockout ended) once they have been useless for 24 hours. The 24-hour grace is only a safety margin for clock differences; deleting such a row changes no behaviour, because a missing row and an expired one are treated the same.
 - It runs when the API starts and then hourly from a plain in-process timer (`AuthRecordRetentionScheduler`), not under test. Every instance runs it; the deletes are idempotent. When BullMQ is introduced for jobs (backlog), this can move onto a repeatable job without changing the sweep.
 - Logs carry counts only, never hashes.
+
+## 2026-12-11 — Fix #38 server-side special category consent (Claude)
+
+- Consent is recorded by the API in `member_consents`: one row per member, kind (`gender`, `orientation`, `face_check`), wording version and time given; withdrawing sets `withdrawn_at` and keeps the row, so the history shows what was agreed and when (UK GDPR Art. 7(1)). No row means no consent; nothing is pre-set. Members can read only their own rows (row-level security); only the API writes them, from the id in the member token.
+- `PUT /consents` takes an answer for every kind (`true` gives, `false` withdraws) plus the wording version the member saw. A stale wording version is refused with 409, and a consent given under older wording stops counting when `CONSENT_WORDING_VERSION` changes, so a change of wording means asking again. `GET /consents` returns what counts now.
+- `POST /verification/session` answers 403 and calls no vendor unless a current face-check consent is on record, so other clients cannot skip the app's check.
+- The consent screen now sends its choices to the API before the face check, and no longer promises a Settings screen. Withdrawal works through the API; the screen for it is under "Ideas for the owner".
