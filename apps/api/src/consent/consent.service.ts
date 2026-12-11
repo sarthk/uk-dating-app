@@ -5,21 +5,32 @@ import {
   type ConsentKind,
   type ConsentState,
 } from '@uk-dating-app/shared';
-import type { Queryable } from '../database/special-category.js';
+import type { Pool, PoolClient } from 'pg';
+import { PRIVATE_COLUMNS, type Queryable } from '../database/special-category.js';
 
 export type SaveConsentResult =
   | { outcome: 'saved'; state: ConsentState }
   | { outcome: 'stale_wording' }
   | { outcome: 'no_such_member' };
 
+// Takes a per-member lock that lasts until the transaction ends. Saving or withdrawing consent and
+// writing gender or orientation both take it first, so a write can never slip in after a withdrawal
+// has deleted the data.
+export async function lockMemberConsent(db: Queryable, userId: string): Promise<void> {
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    `member-consent:${userId}`,
+  ]);
+}
+
 // Records each member's explicit consent for special category data. Runs on the server's own
 // connection; the caller has already proved who the member is. Never logs anything.
 export class ConsentService {
-  constructor(private readonly db: Queryable) {}
+  constructor(private readonly pool: Pool) {}
 
   // The consents that currently count: given, not withdrawn, under the current wording.
-  async current(userId: string): Promise<ConsentState> {
-    const { rows } = await this.db.query<{ kind: ConsentKind }>(
+  // Pass the transaction's client to read inside it.
+  async current(userId: string, db: Queryable = this.pool): Promise<ConsentState> {
+    const { rows } = await db.query<{ kind: ConsentKind }>(
       `SELECT kind FROM member_consents
         WHERE user_id = $1 AND withdrawn_at IS NULL AND wording_version = $2`,
       [userId, CONSENT_WORDING_VERSION],
@@ -45,32 +56,50 @@ export class ConsentService {
     wordingVersion: string,
   ): Promise<SaveConsentResult> {
     if (wordingVersion !== CONSENT_WORDING_VERSION) return { outcome: 'stale_wording' };
-    const { rows: members } = await this.db.query('SELECT 1 FROM users WHERE id = $1', [userId]);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await lockMemberConsent(client, userId);
+      const result = await this.saveLocked(client, userId, choices);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async saveLocked(
+    db: PoolClient,
+    userId: string,
+    choices: ConsentChoices,
+  ): Promise<SaveConsentResult> {
+    const { rows: members } = await db.query('SELECT 1 FROM users WHERE id = $1', [userId]);
     if (members.length === 0) return { outcome: 'no_such_member' };
     for (const kind of CONSENT_KINDS) {
       // Close a withdrawn choice or a consent given under older wording first, then add the new
       // one; the unique index makes a concurrent repeat a no-op.
-      await this.db.query(
+      await db.query(
         `UPDATE member_consents SET withdrawn_at = now()
           WHERE user_id = $1 AND kind = $2 AND withdrawn_at IS NULL
             AND ($3::boolean = false OR wording_version <> $4)`,
         [userId, kind, choices[kind], CONSENT_WORDING_VERSION],
       );
       // Withdrawing consent for gender or orientation also deletes what we hold (UK GDPR Art. 7(3)).
-      if (!choices[kind] && kind !== 'face_check') {
-        await this.db.query(
-          `UPDATE profile_private SET ${kind}_encrypted = NULL WHERE user_id = $1`,
-          [userId],
-        );
+      const column = (PRIVATE_COLUMNS as Record<string, string | undefined>)[kind];
+      if (!choices[kind] && column) {
+        await db.query(`UPDATE profile_private SET ${column} = NULL WHERE user_id = $1`, [userId]);
       }
       if (choices[kind]) {
-        await this.db.query(
+        await db.query(
           `INSERT INTO member_consents (user_id, kind, wording_version) VALUES ($1, $2, $3)
            ON CONFLICT (user_id, kind) WHERE withdrawn_at IS NULL DO NOTHING`,
           [userId, kind, CONSENT_WORDING_VERSION],
         );
       }
     }
-    return { outcome: 'saved', state: await this.current(userId) };
+    return { outcome: 'saved', state: await this.current(userId, db) };
   }
 }

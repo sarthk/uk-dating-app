@@ -252,6 +252,38 @@ describe.skipIf(!adminUrl)('GET /me and PATCH /me against a real database', () =
       expect(await stored(id)).toEqual({ gender_encrypted: null, orientation_encrypted: null });
     });
 
+    it('refuses a write that was waiting on the member lock when consent was withdrawn', async () => {
+      const id = await insertUser();
+      await patch(id, { displayName: 'Amira', goal: 'long-term' });
+      await consent(id, { gender: true, orientation: true });
+
+      // Stand in for a withdrawal in progress: hold the same lock, withdraw, then let go.
+      const holder = new pg.Client({ connectionString: testDb.url });
+      await holder.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          `member-consent:${id}`,
+        ]);
+        const pending = patch(id, { gender: 'woman' });
+        for (let tries = 0; tries < 100; tries++) {
+          const { rowCount } = await testDb.client.query(
+            "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+          );
+          if (rowCount) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await holder.query('UPDATE member_consents SET withdrawn_at = now() WHERE user_id = $1', [
+          id,
+        ]);
+        await holder.query('COMMIT');
+        expect((await pending).status).toBe(403);
+        expect(await stored(id)).toBeUndefined();
+      } finally {
+        await holder.end();
+      }
+    });
+
     it('deletes the value when consent is withdrawn and does not bring it back', async () => {
       const id = await insertUser();
       await patch(id, { displayName: 'Amira', goal: 'long-term' });
