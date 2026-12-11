@@ -66,7 +66,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T10.2b Run moderation on upload: store the status and score through a service-role update, return the real status from `POST /photos`; rejected photos never served to anyone and removed from storage; tests.
   - [x] T10.2c Strip EXIF and location metadata from each photo before it is stored (cut out of the file without re-encoding; damaged files refused with 400); must be done before any real storage adapter is wired.
   - [x] T10.3a Mobile photos client: upload one photo to `POST /photos` with member-safe error messages; tests.
-  - [ ] T10.3b Photos screen: choose 3–6 photos from the library (`expo-image-picker`), upload each, show checking, approved and rejected states; accessibility label tests.
+  - [x] T10.3b Photos screen: choose 3–6 photos from the library (`expo-image-picker`), upload each, show checking, approved and rejected states; accessibility label tests.
   - [ ] T10.3c Reach the photos screen from the profile set-up, and say that at least 3 approved photos are needed; test.
 - [ ] **T11 Preferences.** Depends on T09.
   - [ ] T11.1 Preferences API: age range, distance, goals, two dealbreakers.
