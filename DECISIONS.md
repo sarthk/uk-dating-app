@@ -60,6 +60,12 @@ Kept `SessionTokens` (`SESSION_JWT_KEY`, member and sign-up scopes) because the 
 - **Health checks:** API `GET /health`, admin `GET /api/health`, both built from `buildHealthStatus` in `packages/shared`.
 - `docs/` is excluded from Prettier so the owner's hand-written spec tables are left as written.
 
+## 2026-12-11 — Smaller code and better app copy (owner)
+
+- The builder follows a short "Keep code small" section in CLAUDE.md, adapted from Ponytail, to write less code without cutting validation, security, privacy, accessibility or tests. The reviewer stays thorough.
+- User-facing text goes through a project `unslop` skill (`.claude/skills/unslop/`).
+- Considered and not adopted for now: FreeLLMAPI and OmniRoute (scheduled cloud runs cannot route through them; would send code and data to many outside providers), Google's Elephant-Goldfish plugin (the builder/reviewer loop already works this way; the plugin is token-heavy), Agent Reach (research tool, not needed to build). Graphify to revisit once the codebase is larger.
+
 ## 2026-12-10 — Claude handles all issues (owner)
 
 - Product decisions no longer wait for the owner: they get the `decision` label and the builder decides them by the rules in CLAUDE.md ("Decisions"), records them here as "Decided by Claude; owner may override", and builds them.
