@@ -88,8 +88,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **T13 Daily batch job.** Depends on T12 and F50.
   - [x] T13.1a `daily_batches` table (one row per member per day; members read only their own, only the server writes); tests.
   - [x] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
-  - [x] T13.1c-i BullMQ queue wrapper with a 04:00 UK-time daily schedule and an in-memory queue for dev and tests; Redis URL from `REDIS_URL` (required in production); tests.
-  - [ ] T13.1c-ii `MatchingModule`: wire `DailyBatchService` to the queue so the daily job builds batches for every verified member; end-to-end test with the in-memory queue.
+  - [x] T13.1c BullMQ queue wrapper with a 04:00 UK-time daily schedule and an in-memory queue for dev and tests; Redis URL from `REDIS_URL` (required in production); tests.
+  - [x] T13.1d `MatchingModule`: wire `DailyBatchService` to the queue so the daily job builds batches for every verified member; end-to-end test with the in-memory queue.
   - [ ] T13.2 `GET /matches/daily`.
   - [ ] T13.3 Mobile "Today" screen with a reason on each card.
 - [ ] **T14 Likes and who-liked-you.** Depends on T13.
