@@ -87,7 +87,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] F50.3c Mobile: screen for the two choices, reached from profile set-up; accessibility label tests.
 - [ ] **T13 Daily batch job.** Depends on T12 and F50.
   - [x] T13.1a `daily_batches` table (one row per member per day; members read only their own, only the server writes); tests.
-  - [ ] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
+  - [x] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
   - [ ] T13.1c BullMQ queue and daily job that runs the builder for every verified member; Redis URL from config, mock queue in tests.
   - [ ] T13.2 `GET /matches/daily`.
   - [ ] T13.3 Mobile "Today" screen with a reason on each card.
@@ -118,7 +118,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 ## Phase 5 — Safety
 
 - [ ] **T19 Block and report.** Depends on T16.
-  - [ ] T19.1 `blocks` table and `POST /blocks`; blocks enforced in every query.
+  - [ ] T19.1 `blocks` table and `POST /blocks`; blocks enforced in every query, including the daily batch builder (`DailyBatchService.buildAll` passes an empty block set until then; see its `ponytail:` comment) and `GET /matches/daily`.
   - [ ] T19.2 `reports` table and `POST /reports` (in-app and offline incidents); reporter stops seeing the user at once.
   - [ ] T19.3 Mobile block and report screens.
 - [ ] **T20 Scam and abuse shield.** Depends on T16.
