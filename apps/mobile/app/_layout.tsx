@@ -1,5 +1,10 @@
 import { Stack } from 'expo-router';
+import { AuthClientProvider } from '../src/api/auth-client-context';
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <AuthClientProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </AuthClientProvider>
+  );
 }
