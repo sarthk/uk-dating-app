@@ -10,7 +10,11 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 function fakeClient(requestCode: AuthClient['requestCode']): AuthClient {
-  return { requestCode, verifyCode: jest.fn<AuthClient['verifyCode']>() };
+  return {
+    requestCode,
+    verifyCode: jest.fn<AuthClient['verifyCode']>(),
+    signUp: jest.fn<AuthClient['signUp']>(),
+  };
 }
 
 async function renderWith(client: AuthClient): Promise<void> {

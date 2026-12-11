@@ -14,6 +14,7 @@ function fakeClient(overrides: Partial<AuthClient>): AuthClient {
   return {
     requestCode: jest.fn<AuthClient['requestCode']>(),
     verifyCode: jest.fn<AuthClient['verifyCode']>(),
+    signUp: jest.fn<AuthClient['signUp']>(),
     ...overrides,
   };
 }

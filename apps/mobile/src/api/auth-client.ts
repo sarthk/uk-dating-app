@@ -1,14 +1,23 @@
 import {
   requestOtpBodySchema,
+  signupBodySchema,
   verifyOtpBodySchema,
   type RequestOtpResponse,
+  type SignupResponse,
   type VerifyOtpResponse,
 } from '@uk-dating-app/shared';
 
 const DEFAULT_API_URL = 'http://localhost:3000';
 
 export type AuthApiErrorKind =
-  'invalid_phone' | 'invalid_code' | 'wrong_code' | 'rate_limited' | 'unavailable';
+  | 'invalid_phone'
+  | 'invalid_code'
+  | 'invalid_date_of_birth'
+  | 'wrong_code'
+  | 'rate_limited'
+  | 'refused'
+  | 'session_expired'
+  | 'unavailable';
 
 // The message is written for members (UK English) and never repeats the number or code they
 // typed, so it is safe to show on screen and cannot leak into a log.
@@ -26,6 +35,7 @@ export class AuthApiError extends Error {
 export interface AuthClient {
   requestCode(phone: string): Promise<RequestOtpResponse>;
   verifyCode(phone: string, code: string): Promise<VerifyOtpResponse>;
+  signUp(signupToken: string, dateOfBirth: string): Promise<SignupResponse>;
 }
 
 interface AuthClientOptions {
@@ -45,11 +55,14 @@ export function createAuthClient(options: AuthClientOptions = {}): AuthClient {
   const baseUrl = (options.baseUrl ?? getApiBaseUrl()).replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  async function post(path: string, body: unknown): Promise<Response> {
+  async function post(path: string, body: unknown, token?: string): Promise<Response> {
     try {
       return await fetchImpl(`${baseUrl}${path}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+        },
         body: JSON.stringify(body),
       });
     } catch {
@@ -102,6 +115,32 @@ export function createAuthClient(options: AuthClientOptions = {}): AuthClient {
         throw failure(response, 'That code is not right or has expired. Please try again.');
       }
       return (await response.json()) as VerifyOtpResponse;
+    },
+    // The API refuses with a fixed, member-safe sentence (under 18, locked out, age not
+    // confirmed, already a member), so that sentence is shown as it is. Nothing typed is echoed.
+    async signUp(signupToken, dateOfBirth) {
+      const parsed = signupBodySchema.safeParse({ dateOfBirth });
+      if (!parsed.success) {
+        throw new AuthApiError('invalid_date_of_birth', firstIssueMessage(parsed.error));
+      }
+      const response = await post('/auth/signup', parsed.data, signupToken);
+      if (response.status === 201) {
+        return (await response.json()) as SignupResponse;
+      }
+      if (response.status === 401) {
+        throw new AuthApiError(
+          'session_expired',
+          'Your sign-up has timed out. Please confirm your number again.',
+        );
+      }
+      if (response.status === 403 || response.status === 409) {
+        const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+        throw new AuthApiError(
+          'refused',
+          typeof body?.message === 'string' ? body.message : 'We cannot create an account for you.',
+        );
+      }
+      throw failure(response, 'Something went wrong. Please try again shortly.');
     },
   };
 }
