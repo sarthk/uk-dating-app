@@ -454,6 +454,14 @@ export default function ProfileScreen() {
       >
         <Text style={styles.buttonText}>Say who you want to meet</Text>
       </Pressable>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push('/today')}
+        accessibilityRole="button"
+        accessibilityLabel="See today's matches"
+      >
+        <Text style={styles.buttonText}>See today&apos;s matches</Text>
+      </Pressable>
     </ScrollView>
   );
 }

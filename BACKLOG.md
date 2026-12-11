@@ -85,10 +85,15 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] F50.3a Mobile: updated orientation consent wording (covers who they want to meet) and bumped `CONSENT_WORDING_VERSION`; test.
   - [x] F50.3b Mobile: API client for `GET`/`PUT /me/meeting-preference`; tests.
   - [x] F50.3c Mobile: screen for the two choices, reached from profile set-up; accessibility label tests.
-- [ ] **T13 Daily batch job.** Depends on T12 and F50.
-  - [ ] T13.1 `daily_batches` table and BullMQ job.
-  - [ ] T13.2 `GET /matches/daily`.
-  - [ ] T13.3 Mobile "Today" screen with a reason on each card.
+- [x] **T13 Daily batch job.** Depends on T12 and F50. PR #54.
+  - [x] T13.1a `daily_batches` table (one row per member per day; members read only their own, only the server writes); tests.
+  - [x] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
+  - [x] T13.1c BullMQ queue wrapper with a 04:00 UK-time daily schedule and an in-memory queue for dev and tests; Redis URL from `REDIS_URL` (required in production); tests.
+  - [x] T13.1d `MatchingModule`: wire `DailyBatchService` to the queue so the daily job builds batches for every verified member; end-to-end test with the in-memory queue.
+  - [x] T13.2 `GET /matches/daily`: today's batch for the signed-in member (UK date), each card with its reason and approved photos; picks who are no longer verified are dropped by row-level security; tests.
+  - [x] T13.2b Show each candidate's age on the card (needs a safe way to read age without exposing date of birth).
+  - [x] T13.3a Mobile client for `GET /matches/daily` with a context provider; tests.
+  - [x] T13.3b Mobile "Today" screen with a reason on each card (loading, empty, error and retry states), linked from the profile screen; tests.
 - [ ] **T14 Likes and who-liked-you.** Depends on T13.
   - [ ] T14.1 `likes` table; `POST /likes` with optional comment and daily cap (default 15, config).
   - [ ] T14.2 `GET /likes/incoming`, free.
@@ -116,7 +121,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 ## Phase 5 — Safety
 
 - [ ] **T19 Block and report.** Depends on T16.
-  - [ ] T19.1 `blocks` table and `POST /blocks`; blocks enforced in every query.
+  - [ ] T19.1 `blocks` table and `POST /blocks`; blocks enforced in every query, including the daily batch builder (`DailyBatchService.buildAll` passes an empty block set until then; see its `ponytail:` comment) and `GET /matches/daily`.
   - [ ] T19.2 `reports` table and `POST /reports` (in-app and offline incidents); reporter stops seeing the user at once.
   - [ ] T19.3 Mobile block and report screens.
 - [ ] **T20 Scam and abuse shield.** Depends on T16.
