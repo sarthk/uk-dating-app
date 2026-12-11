@@ -100,6 +100,7 @@ describe.skipIf(!adminUrl)('GET /matches/daily against a real database', () => {
       {
         id: b,
         displayName: 'Bea',
+        age: expect.any(Number),
         bio: 'Likes hills',
         goal: 'long-term',
         interests: ['walking'],
@@ -109,6 +110,7 @@ describe.skipIf(!adminUrl)('GET /matches/daily against a real database', () => {
       {
         id: a,
         displayName: 'Alex',
+        age: expect.any(Number),
         bio: 'Likes hills',
         goal: 'long-term',
         interests: ['walking'],
@@ -116,6 +118,21 @@ describe.skipIf(!adminUrl)('GET /matches/daily against a real database', () => {
         reason: 'Both free on Saturday mornings.',
       },
     ]);
+  });
+
+  it("shows each pick's age, worked out in UK time, and never their date of birth", async () => {
+    const me = await member('m', 'Me');
+    const a = await member('a', 'Alex');
+    await testDb.client.query(
+      "UPDATE users SET dob = (now() AT TIME ZONE 'Europe/London')::date - interval '30 years' WHERE id = $1",
+      [a],
+    );
+    await batch(me, [[a, 'One.']]);
+
+    const response = await get(me);
+
+    expect(response.body.matches[0].age).toBe(30);
+    expect(JSON.stringify(response.body)).not.toContain('dob');
   });
 
   it('drops a pick who is no longer verified', async () => {

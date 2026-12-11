@@ -5,6 +5,7 @@ import { ukBatchDate } from './daily-batch-queue.js';
 export interface DailyMatchCard {
   id: string;
   displayName: string;
+  age: number;
   bio: string | null;
   goal: string;
   interests: string[];
@@ -20,6 +21,7 @@ export interface DailyMatches {
 interface CardRow {
   id: string;
   display_name: string;
+  age: number;
   bio: string | null;
   goal: string;
   interests: string[];
@@ -31,7 +33,7 @@ interface CardRow {
 // (withUser), so row-level security hides any pick who is no longer verified and any photo that
 // has not passed moderation, even if they were verified when the batch was built. Nothing here
 // is logged.
-// ponytail: no age on the card yet (members cannot read other members' date of birth); T13.2b adds it.
+// Age comes from app_member_age, so the date of birth itself is never readable by members.
 export class DailyMatchesService {
   constructor(private readonly pool: Pool) {}
 
@@ -39,7 +41,7 @@ export class DailyMatchesService {
     const date = ukBatchDate(now);
     const matches = await withUser(this.pool, userId, async (client) => {
       const { rows } = await client.query<CardRow>(
-        `SELECT p.user_id AS id, p.display_name, p.bio, p.goal, p.interests,
+        `SELECT p.user_id AS id, p.display_name, app_member_age(p.user_id) AS age, p.bio, p.goal, p.interests,
                 COALESCE((SELECT array_agg(ph.url ORDER BY ph.position)
                             FROM photos ph WHERE ph.user_id = p.user_id), '{}') AS photos,
                 b.reasons ->> p.user_id::text AS reason
@@ -57,6 +59,7 @@ export class DailyMatchesService {
       matches: matches.map((row) => ({
         id: row.id,
         displayName: row.display_name,
+        age: row.age,
         bio: row.bio,
         goal: row.goal,
         interests: row.interests,
