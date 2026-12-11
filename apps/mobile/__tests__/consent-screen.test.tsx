@@ -7,6 +7,10 @@ import { clearConsent, getConsent } from '../src/auth/consent';
 import { getSession, setSession } from '../src/auth/session';
 import ConsentScreen from '../app/consent';
 
+// The first test compiles the screen and its React Native components, which takes over the default
+// 5 seconds on a busy CI runner.
+jest.setTimeout(30000);
+
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 
