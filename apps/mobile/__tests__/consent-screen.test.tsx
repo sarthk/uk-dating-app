@@ -59,6 +59,12 @@ describe('ConsentScreen', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
+  it('says that the orientation consent covers who they want to meet', async () => {
+    await renderWith(okSave());
+
+    expect(screen.getByText(/who you want to meet/)).toBeTruthy();
+  });
+
   it('does not promise a Settings screen that does not exist', async () => {
     await renderWith(okSave());
     expect(screen.queryByText(/in Settings/)).toBeNull();

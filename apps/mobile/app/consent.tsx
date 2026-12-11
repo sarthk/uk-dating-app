@@ -23,7 +23,7 @@ const ITEMS: ConsentItem[] = [
     kind: 'orientation',
     title: 'Your sexual orientation',
     explanation:
-      'Used only to match you with people who suit what you are looking for. It is stored encrypted and is never shown on your profile unless you choose.',
+      'Used only to match you with people who suit what you are looking for. This includes whether you are a man, a woman or non-binary, and who you want to meet. It is stored encrypted and is never shown to other members unless you choose to share your orientation.',
   },
   {
     kind: 'faceCheck',
