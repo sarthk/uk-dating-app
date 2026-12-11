@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { CONSENT_WORDING_VERSION } from '@uk-dating-app/shared';
 import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -49,12 +50,20 @@ describe.skipIf(!adminUrl)('POST /verification/session against a real database',
     await testDb.client.query('TRUNCATE users CASCADE');
   });
 
-  async function insertUser(status = 'pending'): Promise<string> {
+  // Members have agreed to a face check unless a test says otherwise.
+  async function insertUser(status = 'pending', consented = true): Promise<string> {
     const { rows } = await testDb.client.query<{ id: string }>(
       "INSERT INTO users (phone_hash, dob, status) VALUES ($1, '1995-05-05', $2) RETURNING id",
       [randomBytes(8).toString('hex'), status],
     );
-    return (rows[0] as { id: string }).id;
+    const id = (rows[0] as { id: string }).id;
+    if (consented) {
+      await testDb.client.query(
+        "INSERT INTO member_consents (user_id, kind, wording_version) VALUES ($1, 'face_check', $2)",
+        [id, CONSENT_WORDING_VERSION],
+      );
+    }
+    return id;
   }
 
   const start = async (userId: string) =>
@@ -95,6 +104,38 @@ describe.skipIf(!adminUrl)('POST /verification/session against a real database',
     await start(id);
     const { rows } = await testDb.client.query('SELECT status FROM users WHERE id = $1', [id]);
     expect(rows[0]).toEqual({ status: 'pending' });
+  });
+
+  it('answers 403 and starts nothing without a recorded face-check consent', async () => {
+    const id = await insertUser('pending', false);
+    const response = await start(id);
+    expect(response.status).toBe(403);
+    expect(await countRows(id)).toBe(0);
+  });
+
+  it('answers 403 once the consent is withdrawn, or was given under older wording', async () => {
+    const withdrawn = await insertUser();
+    await testDb.client.query(
+      'UPDATE member_consents SET withdrawn_at = now() WHERE user_id = $1',
+      [withdrawn],
+    );
+    expect((await start(withdrawn)).status).toBe(403);
+
+    const stale = await insertUser();
+    await testDb.client.query(
+      "UPDATE member_consents SET wording_version = 'old' WHERE user_id = $1",
+      [stale],
+    );
+    expect((await start(stale)).status).toBe(403);
+    expect(await countRows(withdrawn)).toBe(0);
+    expect(await countRows(stale)).toBe(0);
+  });
+
+  it("does not accept someone else's consent", async () => {
+    const consented = await insertUser();
+    const other = await insertUser('pending', false);
+    expect((await start(other)).status).toBe(403);
+    expect((await start(consented)).status).toBe(201);
   });
 
   it('answers 401 without a token and 403 with a sign-up token', async () => {

@@ -1,6 +1,7 @@
 import {
   Controller,
   ConflictException,
+  ForbiddenException,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -43,6 +44,10 @@ export class VerificationController {
         return { sessionUrl: result.sessionUrl, expiresInSeconds: result.expiresInSeconds };
       case 'already_verified':
         throw new ConflictException('You have already passed your face check.');
+      case 'consent_required':
+        throw new ForbiddenException(
+          'We need your permission for a face check first. Please review your choices.',
+        );
       case 'rate_limited':
         response.setHeader('Retry-After', String(result.retryAfterSeconds));
         throw new HttpException(

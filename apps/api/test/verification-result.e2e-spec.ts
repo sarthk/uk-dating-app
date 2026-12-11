@@ -15,7 +15,9 @@ describe.skipIf(!adminUrl)('VerificationService.recordResult against a real data
   beforeAll(async () => {
     testDb = await createTestDatabase();
     pool = new pg.Pool({ connectionString: testDb.url });
-    service = new VerificationService(pool, new MockVerificationProvider(), keys);
+    service = new VerificationService(pool, new MockVerificationProvider(), keys, {
+      hasConsent: () => Promise.resolve(true),
+    });
   });
 
   afterAll(async () => {

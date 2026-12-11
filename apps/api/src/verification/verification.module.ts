@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { EnvFieldKeyProvider, type FieldKeyProvider } from '../crypto/field-encryption.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { ConsentService } from '../consent/consent.service.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DatabaseService } from '../database/database.service.js';
 import { VendorSecret } from './vendor-secret.js';
@@ -17,7 +19,7 @@ import { VerificationService } from './verification.service.js';
 const FIELD_KEY_PROVIDER = Symbol('FIELD_KEY_PROVIDER');
 
 @Module({
-  imports: [AuthModule, DatabaseModule],
+  imports: [AuthModule, ConsentModule, DatabaseModule],
   controllers: [VerificationController, VerificationResultController],
   providers: [
     VendorSecretGuard,
@@ -36,12 +38,13 @@ const FIELD_KEY_PROVIDER = Symbol('FIELD_KEY_PROVIDER');
     },
     {
       provide: VerificationService,
-      inject: [DatabaseService, VERIFICATION_PROVIDER, FIELD_KEY_PROVIDER],
+      inject: [DatabaseService, VERIFICATION_PROVIDER, FIELD_KEY_PROVIDER, ConsentService],
       useFactory: (
         database: DatabaseService,
         provider: VerificationProvider,
         keys: FieldKeyProvider,
-      ) => new VerificationService(database.pool, provider, keys),
+        consent: ConsentService,
+      ) => new VerificationService(database.pool, provider, keys, consent),
     },
   ],
 })
