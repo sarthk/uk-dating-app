@@ -86,7 +86,9 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] F50.3b Mobile: API client for `GET`/`PUT /me/meeting-preference`; tests.
   - [x] F50.3c Mobile: screen for the two choices, reached from profile set-up; accessibility label tests.
 - [ ] **T13 Daily batch job.** Depends on T12 and F50.
-  - [ ] T13.1 `daily_batches` table and BullMQ job.
+  - [ ] T13.1a `daily_batches` table (one row per member per day; members read only their own, only the server writes); tests.
+  - [ ] T13.1b Batch builder: load verified members, preferences, meeting preferences and blocks, run `pickDailyCandidates` and the reasons, store one batch per member per day (safe to run twice); tests.
+  - [ ] T13.1c BullMQ queue and daily job that runs the builder for every verified member; Redis URL from config, mock queue in tests.
   - [ ] T13.2 `GET /matches/daily`.
   - [ ] T13.3 Mobile "Today" screen with a reason on each card.
 - [ ] **T14 Likes and who-liked-you.** Depends on T13.
