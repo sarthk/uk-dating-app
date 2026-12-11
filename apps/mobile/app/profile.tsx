@@ -427,6 +427,17 @@ export default function ProfileScreen() {
       >
         <Text style={styles.buttonText}>Save</Text>
       </Pressable>
+      <Text style={styles.body}>
+        You need at least 3 approved photos before other members can see you.
+      </Text>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push('/photos')}
+        accessibilityRole="button"
+        accessibilityLabel="Add your photos"
+      >
+        <Text style={styles.buttonText}>Add your photos</Text>
+      </Pressable>
     </ScrollView>
   );
 }

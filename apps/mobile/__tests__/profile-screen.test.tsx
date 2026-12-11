@@ -15,7 +15,10 @@ import ProfileScreen from '../app/profile';
 jest.setTimeout(30000);
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+}));
 
 const baseProfile = {
   displayName: 'Sam',
@@ -63,6 +66,7 @@ const loading = (me: MeResponse) => jest.fn<ProfileClient['load']>().mockResolve
 describe('ProfileScreen', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockPush.mockClear();
     setSession({ outcome: 'member', token: 'member-token' });
   });
 
@@ -84,6 +88,14 @@ describe('ProfileScreen', () => {
       screen.getByRole('radio', { name: 'A long-term relationship' }).props.accessibilityState
         .checked,
     ).toBe(true);
+  });
+
+  it('says three approved photos are needed and leads to the photos screen', async () => {
+    await renderWith(loading(existing));
+
+    expect(screen.getByText(/at least 3 approved photos/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add your photos' }));
+    expect(mockPush).toHaveBeenCalledWith('/photos');
   });
 
   it('starts empty for a member with no profile and refuses to save without a goal', async () => {
