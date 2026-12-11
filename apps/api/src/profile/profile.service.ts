@@ -3,6 +3,8 @@ import {
   type AvailabilitySlot,
   type FieldVisibility,
   MeResponse,
+  type MeetingPreference,
+  type MeetingPreferenceBody,
   ProfilePrompt,
   RelationshipGoal,
   UpdateProfileBody,
@@ -10,7 +12,12 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { lockMemberConsent, type ConsentService } from '../consent/consent.service.js';
 import type { FieldKeyProvider } from '../crypto/field-encryption.js';
-import { getPrivateProfile, savePrivateField } from '../database/special-category.js';
+import {
+  getMeetingPreference,
+  getPrivateProfile,
+  saveMeetingPreference,
+  savePrivateField,
+} from '../database/special-category.js';
 import { withUser } from '../database/with-user.js';
 
 export type UpdateProfileResult =
@@ -20,6 +27,11 @@ export type UpdateProfileResult =
   // Gender or orientation was sent without a current consent for it.
   | { outcome: 'consent_needed'; field: 'gender' | 'orientation' }
   | { outcome: 'no_such_member' };
+
+export type MeetingPreferenceResult =
+  | { outcome: 'saved'; preference: MeetingPreference }
+  // These answers imply orientation, so they need a current orientation consent.
+  | { outcome: 'consent_needed' };
 
 interface MeRow {
   id: string;
@@ -123,6 +135,28 @@ export class ProfileService {
     return withUser(this.pool, userId, async (client) => {
       const row = await readMe(client, userId);
       return row === null ? null : toMe(row, await this.readSpecial(client, userId, consented));
+    });
+  }
+
+  // Who the member is and who they want to meet. Shown only while their orientation consent counts.
+  async getMeetingPreference(userId: string): Promise<MeetingPreference | null> {
+    const consented = await this.consents.current(userId);
+    if (!consented.orientation) return null;
+    return withUser(this.pool, userId, (client) => getMeetingPreference(client, this.keys, userId));
+  }
+
+  async setMeetingPreference(
+    userId: string,
+    body: MeetingPreferenceBody,
+  ): Promise<MeetingPreferenceResult> {
+    return withUser(this.pool, userId, async (client) => {
+      // Same lock as withdrawing consent, so a withdrawal cannot land between check and write.
+      await lockMemberConsent(client, userId);
+      if (!(await this.consents.current(userId, client)).orientation) {
+        return { outcome: 'consent_needed' } as const;
+      }
+      await saveMeetingPreference(client, this.keys, userId, body);
+      return { outcome: 'saved', preference: body } as const;
     });
   }
 

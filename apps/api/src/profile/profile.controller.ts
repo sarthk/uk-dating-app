@@ -5,11 +5,15 @@ import {
   Get,
   Inject,
   Patch,
+  Put,
   UnauthorizedException,
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
 import {
+  type MeetingPreference,
+  type MeetingPreferenceBody,
+  meetingPreferenceBodySchema,
   type MeResponse,
   type UpdateProfileBody,
   updateProfileBodySchema,
@@ -52,5 +56,24 @@ export class ProfileController {
       case 'no_such_member':
         throw new UnauthorizedException('Please sign in again.');
     }
+  }
+
+  @Get('meeting-preference')
+  async getMeetingPreference(
+    @CurrentUser() member: CurrentMember,
+  ): Promise<{ meetingPreference: MeetingPreference | null }> {
+    return { meetingPreference: await this.profiles.getMeetingPreference(member.userId) };
+  }
+
+  @Put('meeting-preference')
+  async setMeetingPreference(
+    @CurrentUser() member: CurrentMember,
+    @Body(new ZodValidationPipe(meetingPreferenceBodySchema)) body: MeetingPreferenceBody,
+  ): Promise<{ meetingPreference: MeetingPreference }> {
+    const result = await this.profiles.setMeetingPreference(member.userId, body);
+    if (result.outcome === 'consent_needed') {
+      throw new ForbiddenException('Please agree to us storing your orientation first.');
+    }
+    return { meetingPreference: result.preference };
   }
 }

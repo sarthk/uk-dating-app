@@ -81,7 +81,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
 - [ ] **F50 Who members want to meet (issue #50, decided in `DECISIONS.md`).** Depends on T12. Must be merged before T13.
   - [x] F50.1 Shared: `MeetingPreference` (own category and who they want to meet) with its Zod schema; `filterCandidates` applies it both ways and leaves out members who have not set it; tests.
   - [x] F50.2a Migration for encrypted `match_category` and `want_to_meet` in `profile_private`; save and load in `special-category.ts`; withdrawing `orientation` consent deletes them; tests.
-  - [ ] F50.2b `GET /me/meeting-preference` and `PUT /me/meeting-preference` (refused without current `orientation` consent); tests.
+  - [x] F50.2b `GET /me/meeting-preference` and `PUT /me/meeting-preference` (refused without current `orientation` consent); tests.
   - [ ] F50.3 Mobile: updated consent wording (bump `CONSENT_WORDING_VERSION`), client and screen for the two choices, reached from profile set-up; accessibility label tests.
 - [ ] **T13 Daily batch job.** Depends on T12 and F50.
   - [ ] T13.1 `daily_batches` table and BullMQ job.
