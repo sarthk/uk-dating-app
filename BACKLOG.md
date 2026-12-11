@@ -60,7 +60,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T09.4c Profile editor: prompts, interests and availability; accessibility label tests.
   - [x] T09.4d Profile editor: gender and orientation in the member's own words, each box shown and sent only with consent for that field; accessibility label tests.
   - [x] T09.4e Profile editor: who can see gender and orientation (only me, matches, everyone); accessibility label tests.
-- [ ] **T10 Photos.** Depends on T09.
+- [x] **T10 Photos.** Depends on T09. ([PR #47](https://github.com/sarthk/uk-dating-app/pull/47))
   - [x] T10.1 Storage interface with local mock; `POST /photos` (raw JPEG, PNG or WebP body up to 5 MB, type read from the file's own bytes, first free slot of 6, always starts pending).
   - [x] T10.2a Moderation interface and mock (including AI-generated score) and the pure rule that approves or rejects a photo (AI-generated or unsafe is rejected); production refuses to start without a real vendor; tests.
   - [x] T10.2b Run moderation on upload: store the status and score through a service-role update, return the real status from `POST /photos`; rejected photos never served to anyone and removed from storage; tests.
