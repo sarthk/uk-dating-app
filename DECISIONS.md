@@ -189,3 +189,10 @@ Decided by Claude; owner may override.
 
 - **Miles on screen.** UK members think in miles, so the preferences screen asks for whole miles (1 to 62, the most that fits under the 100 km cap). The API and table still hold whole kilometres; the screen converts at the edge (1 mile = 1.609344 km, rounded). Saving again can move a stored distance by up to 1 km because of rounding.
 - **`different-goal` dropped.** Options: (a) keep it and refuse a set that can never match; (b) drop it. Chose (b): choosing only your own goal under "What are you open to?" does the same job, and (a) needs the API to read the profile on every save. Two dealbreakers remain; the limit of two stays in the schema and the table.
+
+## 2026-12-11 — T12 matching reasons and batch size (Claude)
+
+Decided by Claude; owner may override.
+
+- **Reason text.** Each card gets at most two short sentences, picked in this order: shared interests (up to two named), same relationship goal, shared free times (up to two), then distance in miles. Distance always applies, so no card is ever without a reason. Reasons use only public profile fields; gender, orientation and anything about payment are never inputs.
+- **Batch size.** The spec says 6–10 a day. We cap at 10 and never pad with poor fits, so a member with few good candidates sees fewer than 6 rather than people who do not fit what they asked for.

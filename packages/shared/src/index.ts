@@ -64,6 +64,7 @@ export {
   distanceKm,
   filterCandidates,
   pickDailyCandidates,
+  reasonForCandidate,
   scoreCandidate,
   sharedAvailability,
   sharedInterests,

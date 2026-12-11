@@ -126,3 +126,57 @@ export function pickDailyCandidates(
     .slice(0, DAILY_BATCH_MAX)
     .map(({ candidate }) => candidate);
 }
+
+const GOAL_REASONS: Record<RelationshipGoal, string> = {
+  'long-term': 'You both want a long-term relationship.',
+  'short-term': 'You both want something short-term.',
+  'friendship-first': 'You both want to start with friendship.',
+  'not-sure': 'You are both still deciding what you want.',
+};
+
+const DAY_NAMES: Record<AvailabilitySlot['day'], string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+
+const KM_PER_MILE = 1.609344;
+const MAX_SHARED_SHOWN = 2;
+
+const joinWithAnd = (items: string[]): string => items.join(' and ');
+
+function distanceReason(km: number): string {
+  const miles = Math.round(km / KM_PER_MILE);
+  if (miles < 1) {
+    return 'They live less than a mile away.';
+  }
+  return `They live about ${miles} ${miles === 1 ? 'mile' : 'miles'} away.`;
+}
+
+// The plain-English reason shown on a daily card (spec section 3, feature 4). It only names things
+// the candidate has put on their public profile and the viewer's own: shared interests, same goal,
+// shared free times and distance. Never gender, orientation or anything about payment. Distance
+// always applies, so every candidate gets a reason; we show the first two that do.
+export function reasonForCandidate(viewer: MatchProfile, candidate: MatchProfile): string {
+  const reasons: string[] = [];
+  const interests = sharedInterests(viewer, candidate);
+  if (interests.length > 0) {
+    reasons.push(`You both like ${joinWithAnd(interests.slice(0, MAX_SHARED_SHOWN))}.`);
+  }
+  if (viewer.goal === candidate.goal) {
+    reasons.push(GOAL_REASONS[viewer.goal]);
+  }
+  const slots = sharedAvailability(viewer, candidate);
+  if (slots.length > 0) {
+    const times = slots
+      .slice(0, MAX_SHARED_SHOWN)
+      .map((slot) => `${DAY_NAMES[slot.day]} ${slot.part}s`);
+    reasons.push(`You are both free on ${joinWithAnd(times)}.`);
+  }
+  reasons.push(distanceReason(distanceKm(viewer, candidate)));
+  return reasons.slice(0, 2).join(' ');
+}

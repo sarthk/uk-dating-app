@@ -4,6 +4,7 @@ import {
   distanceKm,
   filterCandidates,
   pickDailyCandidates,
+  reasonForCandidate,
   scoreCandidate,
   type MatchProfile,
 } from './matching.js';
@@ -178,5 +179,59 @@ describe('pickDailyCandidates', () => {
     const scoreOf = (m: MatchProfile): number => scoreCandidate(viewer, m);
     expect(scoreOf(paying)).toBe(scoreOf(member('b', { interests: [] })));
     expect(ids(pickDailyCandidates(viewer, [paying, plain], none))).toEqual(['a', 'b']);
+  });
+});
+
+describe('reasonForCandidate', () => {
+  const viewer = member('viewer', {
+    interests: ['Walking', 'cooking', 'chess'],
+    availability: [
+      { day: 'sat', part: 'morning' },
+      { day: 'sun', part: 'evening' },
+    ],
+  });
+
+  it('names shared interests first, ignoring case, at most two', () => {
+    const other = member('a', {
+      interests: ['walking', 'COOKING', 'chess'],
+      goal: 'short-term',
+      availability: viewer.availability,
+    });
+    expect(reasonForCandidate(viewer, other)).toBe(
+      'You both like Walking and cooking. You are both free on Saturday mornings and Sunday evenings.',
+    );
+  });
+
+  it('falls back to goal, then distance, when nothing else is shared', () => {
+    const other = member('b', { interests: ['diving'], availability: [], ...ILKLEY });
+    expect(reasonForCandidate(viewer, other)).toBe(
+      'You both want a long-term relationship. They live about 14 miles away.',
+    );
+  });
+
+  it('always gives a reason, even when only distance applies', () => {
+    const other = member('c', { interests: [], availability: [], goal: 'not-sure' });
+    expect(reasonForCandidate(viewer, other)).toBe('They live less than a mile away.');
+  });
+
+  it('says "1 mile" in the singular', () => {
+    const other = member('d', { interests: [], availability: [], goal: 'not-sure', lat: 53.814 });
+    expect(reasonForCandidate(viewer, other)).toBe('They live about 1 mile away.');
+  });
+
+  it('has a plain sentence for every goal', () => {
+    const goals = ['long-term', 'short-term', 'friendship-first', 'not-sure'] as const;
+    for (const goal of goals) {
+      const reason = reasonForCandidate(
+        member('v', { goal, interests: [], availability: [] }),
+        member('w', { goal, interests: [], availability: [] }),
+      );
+      expect(reason).toMatch(/^You (both|are both) .*\. They live less than a mile away\.$/);
+    }
+  });
+
+  it('never mentions payment, gender or orientation', () => {
+    const other = member('e', { interests: ['walking'] });
+    expect(reasonForCandidate(viewer, other)).not.toMatch(/premium|plus|paid|gender|orientation/i);
   });
 });
