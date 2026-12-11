@@ -1,7 +1,14 @@
 import { useRouter } from 'expo-router';
 import {
   BIO_MAX_LENGTH,
+  DAY_PARTS,
+  DAYS_OF_WEEK,
   DISPLAY_NAME_MAX_LENGTH,
+  INTEREST_MAX_LENGTH,
+  MAX_INTERESTS,
+  MAX_PROMPTS,
+  PROMPT_ANSWER_MAX_LENGTH,
+  PROMPT_QUESTIONS,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
   type RelationshipGoal,
@@ -19,6 +26,18 @@ const GOAL_LABELS: Record<RelationshipGoal, string> = {
   'not-sure': 'Not sure yet',
 };
 
+const DAY_LABELS: Record<(typeof DAYS_OF_WEEK)[number], string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+
+const slotKey = (day: string, part: string) => `${day}:${part}`;
+
 export default function ProfileScreen() {
   const router = useRouter();
   const client = useProfileClient();
@@ -28,6 +47,11 @@ export default function ProfileScreen() {
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [goal, setGoal] = useState<RelationshipGoal | null>(null);
+  // ponytail: one answer box per prompt (empty means not chosen); a picker would need less scrolling.
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  // ponytail: interests are one comma-separated box; tappable chips would be easier to edit.
+  const [interestsText, setInterestsText] = useState('');
+  const [slots, setSlots] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,6 +74,11 @@ export default function ProfileScreen() {
         setDisplayName(me.profile?.displayName ?? '');
         setBio(me.profile?.bio ?? '');
         setGoal(me.profile?.goal ?? null);
+        setAnswers(
+          Object.fromEntries((me.profile?.prompts ?? []).map((p) => [p.question, p.answer])),
+        );
+        setInterestsText((me.profile?.interests ?? []).join(', '));
+        setSlots(new Set((me.profile?.availability ?? []).map((s) => slotKey(s.day, s.part))));
         setLoaded(true);
       },
       (caught: unknown) => {
@@ -81,6 +110,16 @@ export default function ProfileScreen() {
       displayName,
       bio,
       ...(goal === null ? {} : { goal }),
+      prompts: PROMPT_QUESTIONS.filter((question) => (answers[question] ?? '').trim() !== '').map(
+        (question) => ({ question, answer: answers[question] ?? '' }),
+      ),
+      interests: interestsText
+        .split(',')
+        .map((interest) => interest.trim())
+        .filter((interest) => interest !== ''),
+      availability: DAYS_OF_WEEK.flatMap((day) =>
+        DAY_PARTS.filter((part) => slots.has(slotKey(day, part))).map((part) => ({ day, part })),
+      ),
     });
     if (!checked.success) {
       setError(checked.error.issues[0]?.message ?? 'Check what you have entered.');
@@ -189,6 +228,63 @@ export default function ProfileScreen() {
           </Pressable>
         ))}
       </View>
+      <View style={styles.field}>
+        <Text style={styles.label}>Prompts</Text>
+        <Text style={styles.body}>{`Answer up to ${MAX_PROMPTS}. Leave the rest blank.`}</Text>
+        {PROMPT_QUESTIONS.map((question) => (
+          <TextInput
+            key={question}
+            style={styles.input}
+            value={answers[question] ?? ''}
+            onChangeText={(text) => setAnswers((current) => ({ ...current, [question]: text }))}
+            maxLength={PROMPT_ANSWER_MAX_LENGTH}
+            accessibilityLabel={question}
+            accessibilityHint={`Optional. Up to ${PROMPT_ANSWER_MAX_LENGTH} characters`}
+          />
+        ))}
+      </View>
+      <View style={styles.field}>
+        <Text style={styles.label}>Interests</Text>
+        <TextInput
+          style={styles.input}
+          value={interestsText}
+          onChangeText={setInterestsText}
+          accessibilityLabel="Interests"
+          accessibilityHint={`Optional. Separate with commas. Up to ${MAX_INTERESTS}, each up to ${INTEREST_MAX_LENGTH} characters`}
+        />
+      </View>
+      <View style={styles.field}>
+        <Text style={styles.label}>When are you usually free for a date?</Text>
+        {DAYS_OF_WEEK.map((day) => (
+          <View key={day} style={styles.row}>
+            {DAY_PARTS.map((part) => {
+              const on = slots.has(slotKey(day, part));
+              const label = `${DAY_LABELS[day]} ${part}`;
+              return (
+                <Pressable
+                  key={part}
+                  style={[styles.slot, on && styles.optionSelected]}
+                  onPress={() =>
+                    setSlots((current) => {
+                      const next = new Set(current);
+                      if (on) next.delete(slotKey(day, part));
+                      else next.add(slotKey(day, part));
+                      return next;
+                    })
+                  }
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked: on }}
+                >
+                  <Text style={[styles.optionText, on && styles.optionTextSelected]}>
+                    {`${DAY_LABELS[day].slice(0, 3)} ${part}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
       {error !== null && (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
@@ -235,6 +331,16 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
+  },
+  row: { flexDirection: 'row', gap: 8 },
+  slot: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#767676',
+    borderRadius: 8,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionSelected: { backgroundColor: '#1f4fd8', borderColor: '#1f4fd8' },
   optionText: { fontSize: 17 },

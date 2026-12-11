@@ -100,7 +100,82 @@ describe('ProfileScreen', () => {
       displayName: 'Sam',
       bio: null,
       goal: 'friendship-first',
+      prompts: [],
+      interests: [],
+      availability: [],
     });
+  });
+
+  it('shows saved prompts, interests and free times with a label on each control', async () => {
+    await renderWith(
+      loading({
+        ...existing,
+        profile: {
+          ...baseProfile,
+          prompts: [{ question: 'My ideal first date is', answer: 'A walk in Roundhay Park' }],
+          interests: ['climbing', 'tea'],
+          availability: [{ day: 'sat', part: 'morning' }],
+        },
+      }),
+    );
+
+    expect(screen.getByLabelText('My ideal first date is').props.value).toBe(
+      'A walk in Roundhay Park',
+    );
+    expect(screen.getByLabelText('I am happiest when').props.value).toBe('');
+    expect(screen.getByLabelText('Interests').props.value).toBe('climbing, tea');
+    expect(
+      screen.getByRole('checkbox', { name: 'Saturday morning' }).props.accessibilityState.checked,
+    ).toBe(true);
+    expect(
+      screen.getByRole('checkbox', { name: 'Sunday evening' }).props.accessibilityState.checked,
+    ).toBe(false);
+  });
+
+  it('saves prompts, interests and free times as the API expects them', async () => {
+    const save = jest.fn<ProfileClient['save']>().mockResolvedValue(existing);
+    await renderWith(loading(existing), save);
+    await fireEvent.changeText(screen.getByLabelText('I am happiest when'), ' by the canal ');
+    await fireEvent.changeText(screen.getByLabelText('Interests'), 'climbing, , tea ,');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Friday evening' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Monday morning' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Friday evening' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Sunday afternoon' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Your profile is saved.')).toBeTruthy();
+    expect(save).toHaveBeenCalledWith('member-token', {
+      displayName: 'Sam',
+      bio: 'Climber and tea drinker',
+      goal: 'long-term',
+      prompts: [{ question: 'I am happiest when', answer: 'by the canal' }],
+      interests: ['climbing', 'tea'],
+      availability: [
+        { day: 'mon', part: 'morning' },
+        { day: 'sun', part: 'afternoon' },
+      ],
+    });
+  });
+
+  it('refuses more than three prompts, or a repeated interest, before anything is sent', async () => {
+    const save = jest.fn<ProfileClient['save']>();
+    await renderWith(loading(existing), save);
+    for (const question of [
+      'My ideal first date is',
+      'I am happiest when',
+      'I will always say yes to',
+      'The best coffee in the city is',
+    ]) {
+      await fireEvent.changeText(screen.getByLabelText(question), 'Something');
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose up to 3 prompts.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('The best coffee in the city is'), '');
+    await fireEvent.changeText(screen.getByLabelText('Interests'), 'Tea, tea');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('List each interest only once.')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('shows an alert and keeps what was typed when saving fails', async () => {
