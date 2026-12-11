@@ -75,7 +75,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T11.2a Mobile preferences client and provider (load and save, plain-English errors); tests.
   - [x] T11.2b Mobile preferences screen: age range, distance, goals, up to two dealbreakers, reached from profile set-up; tests.
 - [ ] **T12 Matching rules (shared package).** Depends on T11.
-  - [ ] T12.1 Candidate filter: verified only, preferences, distance, blocks; tests.
+  - [x] T12.1 Candidate filter: verified only, preferences, distance, blocks; tests.
   - [ ] T12.2 Scoring and picking 6–10 candidates; payment status never used; tests.
   - [ ] T12.3 Plain-English reason for each candidate; tests.
 - [ ] **T13 Daily batch job.** Depends on T12.
