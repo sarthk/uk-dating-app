@@ -60,10 +60,15 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T09.4c Profile editor: prompts, interests and availability; accessibility label tests.
   - [x] T09.4d Profile editor: gender and orientation in the member's own words, each box shown and sent only with consent for that field; accessibility label tests.
   - [x] T09.4e Profile editor: who can see gender and orientation (only me, matches, everyone); accessibility label tests.
-- [ ] **T10 Photos.** Depends on T09.
-  - [ ] T10.1 Storage interface with local mock; `POST /photos`.
-  - [ ] T10.2 Moderation interface and mock (including AI-generated score); rejected photos never served.
-  - [ ] T10.3 Mobile photo picker for 3–6 photos.
+- [x] **T10 Photos.** Depends on T09. ([PR #47](https://github.com/sarthk/uk-dating-app/pull/47))
+  - [x] T10.1 Storage interface with local mock; `POST /photos` (raw JPEG, PNG or WebP body up to 5 MB, type read from the file's own bytes, first free slot of 6, always starts pending).
+  - [x] T10.2a Moderation interface and mock (including AI-generated score) and the pure rule that approves or rejects a photo (AI-generated or unsafe is rejected); production refuses to start without a real vendor; tests.
+  - [x] T10.2b Run moderation on upload: store the status and score through a service-role update, return the real status from `POST /photos`; rejected photos never served to anyone and removed from storage; tests.
+  - [x] T10.2c Strip EXIF and location metadata from each photo before it is stored (cut out of the file without re-encoding; damaged files refused with 400); must be done before any real storage adapter is wired.
+  - [x] T10.3a Mobile photos client: upload one photo to `POST /photos` with member-safe error messages; tests.
+  - [x] T10.3b Photos screen: choose 3–6 photos from the library (`expo-image-picker`), upload each, show checking, approved and rejected states; accessibility label tests.
+  - [x] T10.3c Reach the photos screen from the profile set-up, and say that at least 3 approved photos are needed; test.
+  - [x] T10.4 Review fixes: rejected photos, and photos that could not be checked, are deleted with their file so they never use a slot (503 to retry); iPhone picks return JPEG; the full-slots message no longer offers removal.
 - [ ] **T11 Preferences.** Depends on T09.
   - [ ] T11.1 Preferences API: age range, distance, goals, two dealbreakers.
   - [ ] T11.2 Mobile preferences screen.
