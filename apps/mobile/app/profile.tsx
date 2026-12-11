@@ -12,7 +12,10 @@ import {
   SELF_DESCRIPTION_MAX_LENGTH,
   RELATIONSHIP_GOALS,
   updateProfileBodySchema,
+  VISIBILITY_LEVELS,
+  type FieldVisibility,
   type RelationshipGoal,
+  type VisibilityLevel,
 } from '@uk-dating-app/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -26,6 +29,12 @@ const GOAL_LABELS: Record<RelationshipGoal, string> = {
   'short-term': 'Something short-term',
   'friendship-first': 'Friendship first',
   'not-sure': 'Not sure yet',
+};
+
+const VISIBILITY_LABELS: Record<VisibilityLevel, string> = {
+  only_me: 'Only me',
+  matches: 'My matches',
+  everyone: 'Everyone',
 };
 
 const DAY_LABELS: Record<(typeof DAYS_OF_WEEK)[number], string> = {
@@ -60,6 +69,10 @@ export default function ProfileScreen() {
   const [consented, setConsented] = useState({ gender: false, orientation: false });
   const [gender, setGender] = useState('');
   const [orientation, setOrientation] = useState('');
+  const [visibility, setVisibility] = useState<FieldVisibility>({
+    gender: 'only_me',
+    orientation: 'only_me',
+  });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,6 +99,7 @@ export default function ProfileScreen() {
         });
         setGender(me.profile?.gender ?? '');
         setOrientation(me.profile?.orientation ?? '');
+        setVisibility(me.profile?.visibility ?? { gender: 'only_me', orientation: 'only_me' });
         setDisplayName(me.profile?.displayName ?? '');
         setBio(me.profile?.bio ?? '');
         setGoal(me.profile?.goal ?? null);
@@ -134,6 +148,15 @@ export default function ProfileScreen() {
         .filter((interest) => interest !== ''),
       ...(consented.gender ? { gender } : {}),
       ...(consented.orientation ? { orientation } : {}),
+      // Who can see a field is only offered, and sent, alongside the field itself.
+      ...(consented.gender || consented.orientation
+        ? {
+            visibility: {
+              ...(consented.gender ? { gender: visibility.gender } : {}),
+              ...(consented.orientation ? { orientation: visibility.orientation } : {}),
+            },
+          }
+        : {}),
       availability: DAYS_OF_WEEK.flatMap((day) =>
         DAY_PARTS.filter((part) => slots.has(slotKey(day, part))).map((part) => ({ day, part })),
       ),
@@ -311,8 +334,30 @@ export default function ProfileScreen() {
             onChangeText={setGender}
             maxLength={SELF_DESCRIPTION_MAX_LENGTH}
             accessibilityLabel="Gender"
-            accessibilityHint="Optional. In your own words. Only you can see this for now"
+            accessibilityHint="Optional. In your own words"
           />
+          <View accessibilityRole="radiogroup" style={styles.field}>
+            <Text style={styles.body}>Who can see this?</Text>
+            {VISIBILITY_LEVELS.map((level) => (
+              <Pressable
+                key={level}
+                style={[styles.option, visibility.gender === level && styles.optionSelected]}
+                onPress={() => setVisibility((current) => ({ ...current, gender: level }))}
+                accessibilityRole="radio"
+                accessibilityLabel={`Gender visible to: ${VISIBILITY_LABELS[level]}`}
+                accessibilityState={{ checked: visibility.gender === level }}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    visibility.gender === level && styles.optionTextSelected,
+                  ]}
+                >
+                  {VISIBILITY_LABELS[level]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       )}
       {consented.orientation && (
@@ -324,8 +369,30 @@ export default function ProfileScreen() {
             onChangeText={setOrientation}
             maxLength={SELF_DESCRIPTION_MAX_LENGTH}
             accessibilityLabel="Sexual orientation"
-            accessibilityHint="Optional. In your own words. Only you can see this for now"
+            accessibilityHint="Optional. In your own words"
           />
+          <View accessibilityRole="radiogroup" style={styles.field}>
+            <Text style={styles.body}>Who can see this?</Text>
+            {VISIBILITY_LEVELS.map((level) => (
+              <Pressable
+                key={level}
+                style={[styles.option, visibility.orientation === level && styles.optionSelected]}
+                onPress={() => setVisibility((current) => ({ ...current, orientation: level }))}
+                accessibilityRole="radio"
+                accessibilityLabel={`Sexual orientation visible to: ${VISIBILITY_LABELS[level]}`}
+                accessibilityState={{ checked: visibility.orientation === level }}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    visibility.orientation === level && styles.optionTextSelected,
+                  ]}
+                >
+                  {VISIBILITY_LABELS[level]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       )}
       {error !== null && (

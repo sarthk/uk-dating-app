@@ -275,4 +275,39 @@ describe('ProfileScreen', () => {
     expect(save.mock.calls[0]?.[1]).toMatchObject({ gender: 'Woman' });
     expect(save.mock.calls[0]?.[1]).not.toHaveProperty('orientation');
   });
+
+  it('lets the member choose who sees each consented field, defaulting to only them', async () => {
+    const save = jest.fn<ProfileClient['save']>().mockResolvedValue(existing);
+    const consents = consentsOf({ ...noConsent, gender: true, orientation: true });
+    await renderWith(
+      loading({
+        ...existing,
+        profile: { ...baseProfile, visibility: { gender: 'only_me', orientation: 'matches' } },
+      }),
+      save,
+      consents,
+    );
+
+    const radio = (name: string) => screen.getByRole('radio', { name });
+    expect(radio('Gender visible to: Only me').props.accessibilityState.checked).toBe(true);
+    expect(
+      radio('Sexual orientation visible to: My matches').props.accessibilityState.checked,
+    ).toBe(true);
+    await fireEvent.press(radio('Gender visible to: Everyone'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Your profile is saved.');
+    expect(save.mock.calls[0]?.[1]).toMatchObject({
+      visibility: { gender: 'everyone', orientation: 'matches' },
+    });
+  });
+
+  it('shows no visibility choices, and sends none, without consent', async () => {
+    const save = jest.fn<ProfileClient['save']>().mockResolvedValue(existing);
+    await renderWith(loading(existing), save);
+
+    expect(screen.queryByRole('radio', { name: /visible to/ })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Your profile is saved.');
+    expect(save.mock.calls[0]?.[1]).not.toHaveProperty('visibility');
+  });
 });
