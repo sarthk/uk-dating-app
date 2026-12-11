@@ -9,16 +9,31 @@ import { AuthHasher } from '../src/auth/auth-hasher.js';
 import { SessionTokens } from '../src/auth/session-tokens.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { PHOTO_STORAGE, MockPhotoStorage } from '../src/photos/photo-storage.js';
+import {
+  MockPhotoModerator,
+  PHOTO_MODERATOR,
+  type PhotoModerator,
+} from '../src/photos/photo-moderation.js';
 import { MAX_PHOTO_BYTES } from '../src/photos/photo-image.js';
+import { withUser } from '../src/database/with-user.js';
 import { adminUrl, createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
-const jpeg = (extra = 0) =>
-  Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(16 + extra)]);
+const jpeg = (extra = 0, marker = '') =>
+  Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+    Buffer.from(marker),
+    randomBytes(16 + extra),
+  ]);
 
 describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
   const tokens = new SessionTokens(randomBytes(32).toString('base64'), 'test');
   const hasher = new AuthHasher(randomBytes(32).toString('base64'), 'test');
   const storage = new MockPhotoStorage();
+  let moderationDown = false;
+  const moderator: PhotoModerator = {
+    review: (bytes) =>
+      moderationDown ? Promise.reject(new Error('down')) : new MockPhotoModerator().review(bytes),
+  };
   let testDb: TestDatabase;
   let pool: pg.Pool;
   let app: INestApplication;
@@ -35,6 +50,8 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
       .useValue({ pool })
       .overrideProvider(PHOTO_STORAGE)
       .useValue(storage)
+      .overrideProvider(PHOTO_MODERATOR)
+      .useValue(moderator)
       .compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
@@ -65,11 +82,11 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
       .set('Content-Type', 'application/octet-stream')
       .send(body);
 
-  it('stores a photo as pending in the first free slot', async () => {
+  it('stores a photo in the first free slot, approved when moderation passes it', async () => {
     const userId = await insertUser();
     const first = await upload(userId, jpeg());
     expect(first.status).toBe(201);
-    expect(first.body).toMatchObject({ position: 1, moderationStatus: 'pending' });
+    expect(first.body).toMatchObject({ position: 1, moderationStatus: 'approved' });
     const second = await upload(userId, jpeg());
     expect(second.body.position).toBe(2);
 
@@ -120,5 +137,42 @@ describe.skipIf(!adminUrl)('POST /photos against a real database', () => {
       .send(jpeg());
     const { rows } = await testDb.client.query<{ user_id: string }>('SELECT user_id FROM photos');
     expect(rows.map((r) => r.user_id)).toEqual([me]);
+  });
+
+  it('rejects AI-generated and unsafe photos, removes their files and shows them to nobody', async () => {
+    const userId = await insertUser();
+    const viewer = await insertUser();
+    const files = storage.size;
+    const ai = await upload(userId, jpeg(0, 'AI-GENERATED'));
+    const unsafe = await upload(userId, jpeg(0, 'UNSAFE'));
+    expect(ai.body.moderationStatus).toBe('rejected');
+    expect(unsafe.body.moderationStatus).toBe('rejected');
+    expect(storage.size).toBe(files);
+    const { rows } = await testDb.client.query<{ ai_generated_score: string }>(
+      'SELECT ai_generated_score FROM photos WHERE id = $1',
+      [ai.body.id],
+    );
+    expect(Number(rows[0]?.ai_generated_score)).toBeCloseTo(0.95);
+    // A verified viewer reads only approved photos (policy photos_select_verified_approved).
+    await testDb.client.query("UPDATE users SET status = 'verified' WHERE id = ANY($1)", [
+      [userId, viewer],
+    ]);
+    const clean = await upload(userId, jpeg());
+    const seen = await withUser(pool, viewer, (c) =>
+      c.query<{ id: string }>('SELECT id FROM photos WHERE user_id = $1', [userId]),
+    );
+    expect(seen.rows.map((r) => r.id)).toEqual([clean.body.id]);
+  });
+
+  it('keeps a photo pending, and unseen, when moderation is unavailable', async () => {
+    const userId = await insertUser();
+    moderationDown = true;
+    try {
+      const res = await upload(userId, jpeg());
+      expect(res.status).toBe(201);
+      expect(res.body.moderationStatus).toBe('pending');
+    } finally {
+      moderationDown = false;
+    }
   });
 });

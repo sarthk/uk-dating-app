@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { withUser } from '../database/with-user.js';
 import type { PhotoImageType } from './photo-image.js';
+import { decidePhoto, type PhotoModerator } from './photo-moderation.js';
 import type { PhotoStorage } from './photo-storage.js';
 
 export const MAX_PHOTOS = 6;
@@ -18,11 +19,43 @@ export class PhotosService {
   constructor(
     private readonly pool: Pool,
     private readonly storage: PhotoStorage,
+    private readonly moderator: PhotoModerator,
   ) {}
 
-  // Adds a photo in the member's first free slot. It always starts as `pending`: the database
-  // grants members no way to set a moderation status.
+  // Adds a photo in the member's first free slot. It always starts as `pending` (the database
+  // grants members no way to set a moderation status), then is moderated straight away.
   async upload(userId: string, bytes: Buffer, type: PhotoImageType): Promise<UploadResult> {
+    const added = await this.add(userId, bytes, type);
+    if (added.outcome === 'full') {
+      return added;
+    }
+    return { outcome: 'added', photo: await this.moderate(added.photo, added.key, bytes) };
+  }
+
+  // Moderation runs with the service role (the plain pool): members cannot change their own status.
+  // If the moderator fails the photo stays `pending`, which is never shown to anyone.
+  private async moderate(photo: UploadedPhoto, key: string, bytes: Buffer): Promise<UploadedPhoto> {
+    let outcome;
+    try {
+      outcome = decidePhoto(await this.moderator.review(bytes));
+    } catch {
+      return photo;
+    }
+    await this.pool.query(
+      'UPDATE photos SET moderation_status = $2, ai_generated_score = $3 WHERE id = $1',
+      [photo.id, outcome.moderationStatus, outcome.aiGeneratedScore],
+    );
+    if (outcome.moderationStatus === 'rejected') {
+      await this.storage.remove(key).catch(() => undefined);
+    }
+    return { ...photo, moderationStatus: outcome.moderationStatus };
+  }
+
+  private async add(
+    userId: string,
+    bytes: Buffer,
+    type: PhotoImageType,
+  ): Promise<{ outcome: 'full' } | { outcome: 'added'; photo: UploadedPhoto; key: string }> {
     const key = `${userId}/${randomUUID()}.${type.extension}`;
     let stored = false;
     try {
@@ -55,6 +88,7 @@ export class PhotosService {
         return {
           outcome: 'added',
           photo: { id: row.id, position, moderationStatus: row.moderation_status },
+          key,
         } as const;
       });
     } catch (error) {
