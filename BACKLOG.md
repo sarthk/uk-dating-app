@@ -39,10 +39,14 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T07.2a Result recording: `verification_reviews` queue table (no member access); `VerificationService.recordResult` stores the encrypted result once, a pass makes a pending member verified, a fail queues a review, all in one statement; tests.
   - [x] T07.2b Vendor result endpoint: the vendor's result is delivered to the API, checked with a shared secret (mock provider), and passed to `recordResult`; tests.
   - [x] T07.3 Visibility gate: only verified users appear in any profile query; tests.
-- [ ] **T08 Mobile onboarding screens.** Depends on T05–T07.
-  - [ ] T08.1 Navigation skeleton, phone number and code screens against the API.
-  - [ ] T08.2 Date-of-birth screen and consent screens for special category data.
-  - [ ] T08.3 Face check screen (mock camera step); accessibility label tests.
+- [x] **T08 Mobile onboarding screens.** Depends on T05–T07. PR: https://github.com/sarthk/uk-dating-app/pull/36
+  - [x] T08.1a Mobile auth API client (`requestCode`, `verifyCode`) using the shared schemas; member-safe error messages; tests.
+  - [x] T08.1b Navigation skeleton (Expo Router groups for sign-in and onboarding) and the phone number screen against the client; accessibility label tests.
+  - [x] T08.1c Code screen: verify, route to date of birth (new number) or the app (member); resend and error states; accessibility label tests.
+  - [x] T08.2a Date-of-birth screen (DD/MM/YYYY, calls `signUp`, shows the under-18 and lock-out refusals); accessibility label tests.
+  - [x] T08.2b Consent screens for special category data.
+  - [x] T08.3a Mobile verification client (`startSession`) with member-safe error messages; tests.
+  - [x] T08.3b Face check screen (mock camera step, then the result); accessibility label tests.
 
 ## Phase 3 — Profiles and matching
 
