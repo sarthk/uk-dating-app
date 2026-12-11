@@ -438,6 +438,14 @@ export default function ProfileScreen() {
       >
         <Text style={styles.buttonText}>Add your photos</Text>
       </Pressable>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push('/preferences')}
+        accessibilityRole="button"
+        accessibilityLabel="Set your preferences"
+      >
+        <Text style={styles.buttonText}>Set your preferences</Text>
+      </Pressable>
     </ScrollView>
   );
 }
