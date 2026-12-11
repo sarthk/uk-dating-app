@@ -1,7 +1,7 @@
 // Photo files sit behind this interface (CLAUDE.md: no real vendors in dev or tests). A real
 // adapter can be added later; it must never log keys, URLs or file contents.
 // ponytail: nothing strips EXIF (which can hold an exact location) before storing. Real storage
-// must not be wired until the "strip metadata" step in BACKLOG.md T10 is done.
+// must not be wired until the "strip metadata" step (T10.2c) in BACKLOG.md is done.
 export const PHOTO_STORAGE = Symbol('PHOTO_STORAGE');
 
 export interface PhotoStorage {
