@@ -159,4 +159,10 @@ describe.skipIf(!adminUrl)('POST /verification/result against a real database', 
     await post({ reference: checkId, outcome: 'passed' }, secretText).expect(204);
     expect(await statusOf(userId)).toBe('verified');
   });
+
+  it('accepts an under_age outcome from the vendor and suspends the member', async () => {
+    const { userId, checkId } = await pendingCheck();
+    await post({ reference: checkId, outcome: 'under_age' }, secretText).expect(204);
+    expect(await statusOf(userId)).toBe('suspended');
+  });
 });

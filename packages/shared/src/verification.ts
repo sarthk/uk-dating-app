@@ -9,10 +9,10 @@ export interface StartVerificationResponse {
 
 // Body of the vendor's result delivery (POST /verification/result). `reference` is our own opaque
 // id for the check (the `verifications` row id) that we gave the vendor when the session began.
-// The outcome is only a pass or a fail: no scores, images or video ever reach us.
+// The outcome is only passed, failed or under_age (the age estimate from the selfie is below 18): no scores, images or video ever reach us.
 export const verificationResultBodySchema = z.strictObject({
   reference: z.uuid({ message: 'Invalid reference.' }),
-  outcome: z.enum(['passed', 'failed'], { message: 'Invalid outcome.' }),
+  outcome: z.enum(['passed', 'failed', 'under_age'], { message: 'Invalid outcome.' }),
 });
 
 export type VerificationResultBody = z.output<typeof verificationResultBodySchema>;

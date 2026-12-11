@@ -103,7 +103,7 @@ export class AuthController {
   }
 
   // Finishes sign-up for a number confirmed by /auth/verify. Under-18 and unconfirmed ages are
-  // refused and nothing is stored. The date of birth is not echoed back or logged.
+  // refused and no member row is created; an under-18 answer also locks the number out for a while. The date of birth is not echoed back or logged.
   @Post('signup')
   @HttpCode(201)
   @UseGuards(SignupAuthGuard)
@@ -115,6 +115,10 @@ export class AuthController {
     switch (result.outcome) {
       case 'under_age':
         throw new ForbiddenException('You must be 18 or over to use this app.');
+      case 'locked_out':
+        throw new ForbiddenException(
+          'We cannot create an account for this number at the moment. Please try again later.',
+        );
       case 'unconfirmed':
         throw new ForbiddenException(
           'We could not confirm your age, so we cannot create an account.',

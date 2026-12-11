@@ -16,7 +16,9 @@ export type StartSessionResult =
   | { outcome: 'rate_limited'; retryAfterSeconds: number }
   | { outcome: 'no_such_member' };
 
-export type VerificationOutcome = 'passed' | 'failed';
+// `under_age` means the vendor's age estimate from the selfie is below 18. This is where real age
+// assurance happens (Online Safety Act): the date of birth at sign-up is only a self-declaration.
+export type VerificationOutcome = 'passed' | 'failed' | 'under_age';
 
 // Starts face checks and records their results. Runs on the server's own connection because members cannot write to
 // `verifications` (nobody can verify themselves); the caller has already proved who the member is.
@@ -67,22 +69,28 @@ export class VerificationService {
   // Stores the vendor's result for a session, once. Only a session that has no result yet is
   // changed, so a repeated or forged delivery cannot flip an earlier answer. A pass makes a pending
   // member verified (a suspended member stays suspended); a fail adds the check to the review
-  // queue. It is one statement, so a crash cannot leave a result without its follow-up.
+  // queue; an under-18 age estimate also suspends a pending member until a person has looked. It is one statement, so a crash cannot leave a result without its follow-up.
   // A session older than RESULT_ACCEPT_SECONDS is closed off: a late result is not recorded.
   // Returns false when there was nothing to record.
   async recordResult(verificationId: string, outcome: VerificationOutcome): Promise<boolean> {
     const passed = outcome === 'passed';
+    const underAge = outcome === 'under_age';
     const { rows } = await this.db.query<{ recorded: number }>(
       `WITH recorded AS (
          UPDATE verifications
             SET result_encrypted = $2, checked_at = now()
           WHERE id = $1 AND method = $3 AND result_encrypted IS NULL
-            AND created_at > now() - make_interval(secs => $5)
+            AND created_at > now() - make_interval(secs => $6)
           RETURNING id, user_id
        ),
        verified AS (
          UPDATE users SET status = 'verified'
           WHERE $4::boolean AND status = 'pending' AND id IN (SELECT user_id FROM recorded)
+          RETURNING id
+       ),
+       suspended AS (
+         UPDATE users SET status = 'suspended'
+          WHERE $5::boolean AND status = 'pending' AND id IN (SELECT user_id FROM recorded)
           RETURNING id
        ),
        queued AS (
@@ -96,6 +104,7 @@ export class VerificationService {
         sealVerificationResult(this.keys, verificationId, outcome),
         FACE_CHECK_METHOD,
         passed,
+        underAge,
         RESULT_ACCEPT_SECONDS,
       ],
     );
