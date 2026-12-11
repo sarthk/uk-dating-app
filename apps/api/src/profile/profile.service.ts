@@ -8,7 +8,7 @@ import {
   UpdateProfileBody,
 } from '@uk-dating-app/shared';
 import type { Pool, PoolClient } from 'pg';
-import type { ConsentService } from '../consent/consent.service.js';
+import { lockMemberConsent, type ConsentService } from '../consent/consent.service.js';
 import type { FieldKeyProvider } from '../crypto/field-encryption.js';
 import { getPrivateProfile, savePrivateField } from '../database/special-category.js';
 import { withUser } from '../database/with-user.js';
@@ -129,14 +129,20 @@ export class ProfileService {
   // Changes only the fields sent. The first save creates the profile and so needs a display name
   // and a goal; after that either can be changed but the goal can never be removed.
   async updateMe(userId: string, body: UpdateProfileBody): Promise<UpdateProfileResult> {
-    const consented = await this.consents.current(userId);
-    // Clearing a field needs no consent; setting one does.
-    for (const field of ['gender', 'orientation'] as const) {
-      if (typeof body[field] === 'string' && !consented[field]) {
-        return { outcome: 'consent_needed', field };
-      }
-    }
+    const settingSpecial = (['gender', 'orientation'] as const).some(
+      (field) => typeof body[field] === 'string',
+    );
     return withUser(this.pool, userId, async (client) => {
+      // Consent is checked inside this transaction, after taking the lock that withdrawing consent
+      // also takes, so a withdrawal cannot land between the check and the write.
+      if (settingSpecial) await lockMemberConsent(client, userId);
+      const consented = await this.consents.current(userId, client);
+      // Clearing a field needs no consent; setting one does.
+      for (const field of ['gender', 'orientation'] as const) {
+        if (typeof body[field] === 'string' && !consented[field]) {
+          return { outcome: 'consent_needed', field } as const;
+        }
+      }
       const current = await readMe(client, userId);
       if (current === null) {
         return { outcome: 'no_such_member' } as const;
