@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEALBREAKERS, DEFAULT_PREFERENCES, preferencesBodySchema } from './preferences.js';
+import {
+  DEALBREAKERS,
+  DEFAULT_PREFERENCES,
+  kmToMiles,
+  MAX_DISTANCE_KM,
+  MAX_DISTANCE_MILES,
+  milesToKm,
+  preferencesBodySchema,
+} from './preferences.js';
 
 const valid = {
   ageMin: 28,
@@ -27,9 +35,10 @@ describe('preferencesBodySchema', () => {
     ['distance over the cap', { distanceKm: 101 }],
     ['unknown goal', { goals: ['marriage'] }],
     ['repeated goal', { goals: ['long-term', 'long-term'] }],
-    ['three dealbreakers', { dealbreakers: [...DEALBREAKERS] }],
+    ['three dealbreakers', { dealbreakers: [...DEALBREAKERS, 'no-shared-interests'] }],
+    ['dropped dealbreaker', { dealbreakers: ['different-goal'] }],
     ['unknown dealbreaker', { dealbreakers: ['smoker'] }],
-    ['repeated dealbreaker', { dealbreakers: ['different-goal', 'different-goal'] }],
+    ['repeated dealbreaker', { dealbreakers: ['no-shared-interests', 'no-shared-interests'] }],
     ['extra field', { userId: 'x' }],
     ['text for a number', { distanceKm: '15' }],
   ])('refuses %s', (_name, change) => {
@@ -40,8 +49,23 @@ describe('preferencesBodySchema', () => {
     const body = {
       ...valid,
       goals: [],
-      dealbreakers: ['different-goal', 'no-shared-availability'],
+      dealbreakers: ['no-shared-interests', 'no-shared-availability'],
     };
     expect(preferencesBodySchema.safeParse(body).success).toBe(true);
+  });
+});
+
+describe('miles and kilometres', () => {
+  it('converts at the edge and rounds to whole numbers', () => {
+    expect(milesToKm(1)).toBe(2);
+    expect(milesToKm(10)).toBe(16);
+    expect(kmToMiles(25)).toBe(16);
+    expect(kmToMiles(1)).toBe(1);
+  });
+
+  it('keeps the 100 km cap as its mile equivalent', () => {
+    expect(MAX_DISTANCE_MILES).toBe(62);
+    expect(milesToKm(MAX_DISTANCE_MILES)).toBeLessThanOrEqual(MAX_DISTANCE_KM);
+    expect(milesToKm(MAX_DISTANCE_MILES + 1)).toBeGreaterThan(MAX_DISTANCE_KM);
   });
 });

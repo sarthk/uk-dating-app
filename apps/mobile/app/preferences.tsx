@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import {
   DEALBREAKERS,
-  MAX_DEALBREAKERS,
-  MAX_DISTANCE_KM,
+  kmToMiles,
+  MAX_DISTANCE_MILES,
+  milesToKm,
   preferencesBodySchema,
   RELATIONSHIP_GOALS,
   type Dealbreaker,
@@ -24,7 +25,6 @@ const GOAL_LABELS: Record<RelationshipGoal, string> = {
 const DEALBREAKER_LABELS: Record<Dealbreaker, string> = {
   'no-shared-interests': 'We share no interests',
   'no-shared-availability': 'We are never free at the same time',
-  'different-goal': 'We are looking for different things',
 };
 
 function toggle<T>(items: readonly T[], item: T): T[] {
@@ -40,7 +40,7 @@ export default function PreferencesScreen() {
   // Typed as text so a half-typed number is not forced back; checked on save.
   const [ageMin, setAgeMin] = useState('');
   const [ageMax, setAgeMax] = useState('');
-  const [distanceKm, setDistanceKm] = useState('');
+  const [distanceMiles, setDistanceMiles] = useState('');
   const [goals, setGoals] = useState<RelationshipGoal[]>([]);
   const [dealbreakers, setDealbreakers] = useState<Dealbreaker[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export default function PreferencesScreen() {
         if (ignore) return;
         setAgeMin(String(preferences.ageMin));
         setAgeMax(String(preferences.ageMax));
-        setDistanceKm(String(preferences.distanceKm));
+        setDistanceMiles(String(kmToMiles(preferences.distanceKm)));
         setGoals(preferences.goals);
         setDealbreakers(preferences.dealbreakers);
         setLoaded(true);
@@ -96,13 +96,20 @@ export default function PreferencesScreen() {
     // The same rules the API applies, so the member sees the reason before anything is sent.
     // An empty box becomes NaN, which the schema refuses with "Enter an age.".
     const toNumber = (text: string) => (text.trim() === '' ? Number.NaN : Number(text));
+    // Members use miles; the API keeps whole kilometres.
+    const miles = toNumber(distanceMiles);
+    const milesOk = Number.isInteger(miles) && miles >= 1 && miles <= MAX_DISTANCE_MILES;
     const checked = preferencesBodySchema.safeParse({
       ageMin: toNumber(ageMin),
       ageMax: toNumber(ageMax),
-      distanceKm: toNumber(distanceKm),
+      distanceKm: milesOk ? milesToKm(miles) : Number.NaN,
       goals,
       dealbreakers,
     });
+    if (!milesOk) {
+      setError(`Enter a whole number of miles from 1 to ${MAX_DISTANCE_MILES}.`);
+      return;
+    }
     if (!checked.success) {
       setError(checked.error.issues[0]?.message ?? 'Check what you have entered.');
       return;
@@ -113,7 +120,7 @@ export default function PreferencesScreen() {
       const preferences = await client.save(session.token, checked.data);
       setAgeMin(String(preferences.ageMin));
       setAgeMax(String(preferences.ageMax));
-      setDistanceKm(String(preferences.distanceKm));
+      setDistanceMiles(String(kmToMiles(preferences.distanceKm)));
       setSaved(true);
     } catch (caught) {
       if (caught instanceof PreferencesApiError && caught.kind === 'session_expired') {
@@ -169,34 +176,40 @@ export default function PreferencesScreen() {
       <View style={styles.field}>
         <Text style={styles.label}>Age range</Text>
         <View style={styles.row}>
-          <TextInput
-            style={[styles.input, styles.half]}
-            value={ageMin}
-            onChangeText={setAgeMin}
-            keyboardType="number-pad"
-            maxLength={2}
-            accessibilityLabel="Youngest age"
-          />
-          <TextInput
-            style={[styles.input, styles.half]}
-            value={ageMax}
-            onChangeText={setAgeMax}
-            keyboardType="number-pad"
-            maxLength={2}
-            accessibilityLabel="Oldest age"
-          />
+          <View style={styles.half}>
+            <Text style={styles.body}>From</Text>
+            <TextInput
+              style={styles.input}
+              value={ageMin}
+              onChangeText={setAgeMin}
+              keyboardType="number-pad"
+              maxLength={2}
+              accessibilityLabel="Youngest age"
+            />
+          </View>
+          <View style={styles.half}>
+            <Text style={styles.body}>To</Text>
+            <TextInput
+              style={styles.input}
+              value={ageMax}
+              onChangeText={setAgeMax}
+              keyboardType="number-pad"
+              maxLength={2}
+              accessibilityLabel="Oldest age"
+            />
+          </View>
         </View>
       </View>
       <View style={styles.field}>
-        <Text style={styles.label}>How far away, in kilometres</Text>
+        <Text style={styles.label}>How far away, in miles</Text>
         <TextInput
           style={styles.input}
-          value={distanceKm}
-          onChangeText={setDistanceKm}
+          value={distanceMiles}
+          onChangeText={setDistanceMiles}
           keyboardType="number-pad"
-          maxLength={3}
-          accessibilityLabel="Distance in kilometres"
-          accessibilityHint={`From 1 to ${MAX_DISTANCE_KM}`}
+          maxLength={2}
+          accessibilityLabel="Distance in miles"
+          accessibilityHint={`From 1 to ${MAX_DISTANCE_MILES}`}
         />
       </View>
       <View style={styles.field}>
@@ -222,20 +235,17 @@ export default function PreferencesScreen() {
       </View>
       <View style={styles.field}>
         <Text style={styles.label}>Dealbreakers</Text>
-        <Text style={styles.body}>{`Choose up to ${MAX_DEALBREAKERS}.`}</Text>
+        <Text style={styles.body}>Choose any that apply.</Text>
         {DEALBREAKERS.map((option) => {
           const on = dealbreakers.includes(option);
-          // At the limit, only the ones already chosen stay tappable (so they can be removed).
-          const locked = !on && dealbreakers.length >= MAX_DEALBREAKERS;
           return (
             <Pressable
               key={option}
-              style={[styles.option, on && styles.optionSelected, locked && styles.buttonDisabled]}
+              style={[styles.option, on && styles.optionSelected]}
               onPress={() => setDealbreakers((current) => toggle(current, option))}
-              disabled={locked}
               accessibilityRole="checkbox"
               accessibilityLabel={DEALBREAKER_LABELS[option]}
-              accessibilityState={{ checked: on, disabled: locked }}
+              accessibilityState={{ checked: on }}
             >
               <Text style={[styles.optionText, on && styles.optionTextSelected]}>
                 {DEALBREAKER_LABELS[option]}

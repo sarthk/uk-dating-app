@@ -15,7 +15,7 @@ const valid = {
   ageMax: 40,
   distanceKm: 15,
   goals: ['long-term'],
-  dealbreakers: ['different-goal'],
+  dealbreakers: ['no-shared-availability'],
 };
 
 describe('GET and PUT /me/preferences', () => {
@@ -87,7 +87,8 @@ describe('GET and PUT /me/preferences', () => {
       { ageMin: 50 },
       { distanceKm: 500 },
       { goals: ['marriage'] },
-      { dealbreakers: ['no-shared-interests', 'no-shared-availability', 'different-goal'] },
+      { dealbreakers: ['no-shared-interests', 'no-shared-availability', 'no-shared-interests'] },
+      { dealbreakers: ['different-goal'] },
       { userId: 'someone-else' },
     ]) {
       await request(app.getHttpServer())

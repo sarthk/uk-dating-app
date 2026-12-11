@@ -53,6 +53,9 @@ export {
   DEFAULT_PREFERENCES,
   MAX_DEALBREAKERS,
   MAX_DISTANCE_KM,
+  MAX_DISTANCE_MILES,
+  kmToMiles,
+  milesToKm,
   preferencesBodySchema,
 } from './preferences.js';
 export type { Dealbreaker, Preferences, PreferencesBody } from './preferences.js';

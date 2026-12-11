@@ -7,7 +7,7 @@ const saved: Preferences = {
   ageMax: 40,
   distanceKm: 10,
   goals: ['long-term'],
-  dealbreakers: ['different-goal'],
+  dealbreakers: ['no-shared-availability'],
 };
 
 function clientReplying(response: Response | Error) {

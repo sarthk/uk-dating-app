@@ -71,7 +71,7 @@ describe.skipIf(!adminUrl)('/me/preferences against a real database', () => {
     ageMax: 40,
     distanceKm: 15,
     goals: ['long-term', 'not-sure'],
-    dealbreakers: ['no-shared-interests', 'different-goal'],
+    dealbreakers: ['no-shared-interests', 'no-shared-availability'],
   };
 
   it('gives the defaults to a member who has saved nothing', async () => {

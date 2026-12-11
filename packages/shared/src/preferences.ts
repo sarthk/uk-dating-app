@@ -6,13 +6,15 @@ export const MAX_AGE_PREFERENCE = 99;
 export const MAX_DISTANCE_KM = 100;
 export const MAX_DEALBREAKERS = 2;
 
+// Members see and type miles; the API and table keep whole kilometres.
+const KM_PER_MILE = 1.609344;
+export const MAX_DISTANCE_MILES = Math.floor(MAX_DISTANCE_KM / KM_PER_MILE);
+export const milesToKm = (miles: number): number => Math.round(miles * KM_PER_MILE);
+export const kmToMiles = (km: number): number => Math.max(1, Math.round(km / KM_PER_MILE));
+
 // The only dealbreakers on offer (spec section 4, step 4: "two dealbreakers"). Each one can be
 // checked from what profiles already hold, and none is about a protected characteristic.
-export const DEALBREAKERS = [
-  'no-shared-interests',
-  'no-shared-availability',
-  'different-goal',
-] as const;
+export const DEALBREAKERS = ['no-shared-interests', 'no-shared-availability'] as const;
 export type Dealbreaker = (typeof DEALBREAKERS)[number];
 
 export interface Preferences {
