@@ -196,3 +196,14 @@ Decided by Claude; owner may override.
 
 - **Reason text.** Each card gets at most two short sentences, picked in this order: shared interests (up to two named), same relationship goal, shared free times (up to two), then distance in miles. Distance always applies, so no card is ever without a reason. Reasons use only public profile fields; gender, orientation and anything about payment are never inputs.
 - **Batch size.** The spec says 6–10 a day. We cap at 10 and never pad with poor fits, so a member with few good candidates sees fewer than 6 rather than people who do not fit what they asked for.
+
+## 2026-12-11 — Issue #50: who members want to meet (Claude)
+
+Decided by Claude; owner may override.
+
+- Options: (a) a structured "who I am" category plus "who I want to meet", applied both ways; (b) read it from the free-text gender and orientation boxes; (c) leave it out of v1. Chose (a). (b) cannot work on free text that can be hidden or withdrawn, and (c) would fill every batch with people the member does not want to meet (spec §2, principle 3).
+- Two fields: `category` (man, woman or non-binary) and `wantToMeet` (one or more of the same three). A candidate is shown only when each side's `wantToMeet` includes the other's `category`. Free text from T09.3b stays for display only and never feeds matching.
+- Both fields reveal orientation, so they are special category data: encrypted in `profile_private`, owner-only row-level security, never logged, never in a reason, never sent to another member. The shared matching code only ever sees them to filter.
+- Consent: they sit under the existing `orientation` consent (they say the same thing); the consent wording is updated and its version bumped in the mobile step, so earlier consents stop counting. Withdrawing `orientation` deletes both new values as well as the free-text one.
+- Stricter default: a member with no saved values, or who withdrew consent, is left out of matching both ways until they set them again. Nobody is guessed to be open to everyone. The sign-up flow asks for them.
+- Order: shared rule first (F50.1), then storage (F50.2), then the API and mobile screen. Daily batches (T13) must not be built before F50.1 and F50.2 are merged.

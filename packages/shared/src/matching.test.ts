@@ -25,6 +25,7 @@ function member(id: string, overrides: Partial<MatchProfile> = {}): MatchProfile
     interests: ['walking'],
     availability: [{ day: 'sat', part: 'morning' }],
     preferences: { ...DEFAULT_PREFERENCES },
+    meeting: { category: 'woman', wantToMeet: ['man', 'woman', 'non-binary'] },
     ...overrides,
   };
 }
@@ -127,6 +128,59 @@ describe('filterCandidates', () => {
     });
     const wide = member('me', { preferences: { ...DEFAULT_PREFERENCES, distanceKm: 30 } });
     expect(filterCandidates(wide, [wantsOlder, farAway, wrongGoal, noOverlap], none)).toEqual([]);
+  });
+});
+
+describe('filterCandidates: who members want to meet', () => {
+  const meeting = (
+    category: 'man' | 'woman' | 'non-binary',
+    wantToMeet: Array<typeof category>,
+  ) => ({
+    category,
+    wantToMeet,
+  });
+
+  it('shows only the groups the viewer wants to meet', () => {
+    const viewer = member('me', { meeting: meeting('woman', ['man']) });
+    const man = member('man', { meeting: meeting('man', ['woman']) });
+    const woman = member('woman', { meeting: meeting('woman', ['woman']) });
+    const nonBinary = member('nb', { meeting: meeting('non-binary', ['woman']) });
+    expect(ids(filterCandidates(viewer, [man, woman, nonBinary], none))).toEqual(['man']);
+  });
+
+  it('works both ways: a candidate who does not want the viewer is not shown', () => {
+    const viewer = member('me', { meeting: meeting('woman', ['man']) });
+    const wantsMen = member('a', { meeting: meeting('man', ['man']) });
+    expect(ids(filterCandidates(viewer, [wantsMen], none))).toEqual([]);
+    expect(ids(filterCandidates(wantsMen, [viewer], none))).toEqual([]);
+  });
+
+  it('matches two women who both want women, and a group of several', () => {
+    const viewer = member('me', { meeting: meeting('woman', ['woman', 'non-binary']) });
+    const a = member('a', { meeting: meeting('woman', ['woman']) });
+    const b = member('b', { meeting: meeting('non-binary', ['woman', 'man']) });
+    expect(ids(filterCandidates(viewer, [a, b], none))).toEqual(['a', 'b']);
+  });
+
+  it('leaves out anyone who has not set it, and shows nothing to a viewer who has not', () => {
+    const viewer = member('me');
+    expect(ids(filterCandidates(viewer, [member('a', { meeting: null })], none))).toEqual([]);
+    expect(ids(filterCandidates(member('me', { meeting: null }), [member('a')], none))).toEqual([]);
+  });
+
+  it('keeps picked batches and reasons free of it', () => {
+    const viewer = member('me', { meeting: meeting('woman', ['man']) });
+    const man = member('man', { meeting: meeting('man', ['woman']) });
+    expect(
+      ids(
+        pickDailyCandidates(
+          viewer,
+          [man, member('w', { meeting: meeting('woman', ['man']) })],
+          none,
+        ),
+      ),
+    ).toEqual(['man']);
+    expect(reasonForCandidate(viewer, man)).not.toMatch(/\b(man|men|woman|women|non-binary)\b/i);
   });
 });
 
