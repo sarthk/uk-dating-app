@@ -157,3 +157,4 @@ Decided by Claude; owner may override.
 
 - Options: (a) add a placeholder `/home` route; (b) send returning members to `/consent`, the start of the unfinished onboarding. Chose (b): the spec has no home screen yet, and `/consent` leads to the face check, which members must pass before anyone can see them. Members who have finished everything see the choices again and can confirm or change them, which keeps consent current.
 - When the discovery screens are built, sign-in should check the member's face check result and send passed members there instead.
+- The consent screen loads `GET /consents` first and starts each switch from what currently counts (all off for a new member), so continuing without changes never withdraws consent. If the load fails it shows an error and a retry, not all-off switches.

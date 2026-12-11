@@ -17,11 +17,19 @@ const saved = {
   face_check: false,
 };
 
-async function renderWith(save: ConsentClient['save']): Promise<void> {
+const noConsent = { gender: false, orientation: false, faceCheck: false };
+const okLoad = () => jest.fn<ConsentClient['load']>().mockResolvedValue(noConsent);
+
+// Waits for the member's current choices to load, which is when the switches appear.
+async function renderWith(
+  save: ConsentClient['save'],
+  load: ConsentClient['load'] = okLoad(),
+): Promise<void> {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <ConsentClientProvider client={{ save }}>{children}</ConsentClientProvider>
+    <ConsentClientProvider client={{ save, load }}>{children}</ConsentClientProvider>
   );
   await render(<ConsentScreen />, { wrapper });
+  await screen.findByRole('button', { name: 'Continue' });
 }
 
 const okSave = () => jest.fn<ConsentClient['save']>().mockResolvedValue(saved);
@@ -110,10 +118,65 @@ describe('ConsentScreen', () => {
   it('asks for the mobile number again when there is no member session', async () => {
     setSession(null);
     const save = okSave();
-    await renderWith(save);
-    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    const load = okLoad();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ConsentClientProvider client={{ save, load }}>{children}</ConsentClientProvider>
+    );
+    await render(<ConsentScreen />, { wrapper });
 
-    expect(mockReplace).toHaveBeenCalledWith('/phone');
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/phone'));
+    expect(load).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('starts each switch from what the member already agreed to, and keeps it on Continue', async () => {
+    const agreed = { gender: true, orientation: false, faceCheck: true };
+    const save = okSave();
+    const load = jest.fn<ConsentClient['load']>().mockResolvedValue(agreed);
+    await renderWith(save, load);
+
+    expect(load).toHaveBeenCalledWith('member-token');
+    expect(screen.getByLabelText('I agree to you using your gender identity').props.value).toBe(
+      true,
+    );
+    expect(screen.getByLabelText('I agree to you using your sexual orientation').props.value).toBe(
+      false,
+    );
+    expect(screen.getByLabelText('I agree to you using a face check').props.value).toBe(true);
+    expect(screen.queryByText(/will not be shown to other members/)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/face-check'));
+    expect(save).toHaveBeenCalledWith('member-token', agreed);
+  });
+
+  it('starts every switch off for a member with no earlier choices', async () => {
+    await renderWith(okSave());
+    expect(screen.getByLabelText('I agree to you using your gender identity').props.value).toBe(
+      false,
+    );
+    expect(screen.getByLabelText('I agree to you using a face check').props.value).toBe(false);
+  });
+
+  it('shows an error and a retry, never all-off switches, when the choices fail to load', async () => {
+    const save = okSave();
+    const load = jest
+      .fn<ConsentClient['load']>()
+      .mockRejectedValueOnce(new ConsentApiError('unavailable', 'We could not load your choices.'))
+      .mockResolvedValueOnce({ gender: true, orientation: true, faceCheck: true });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ConsentClientProvider client={{ save, load }}>{children}</ConsentClientProvider>
+    );
+    await render(<ConsentScreen />, { wrapper });
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('We could not load your choices.')).toBeTruthy();
+    expect(screen.queryByLabelText('I agree to you using a face check')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.getByLabelText('I agree to you using a face check').props.value).toBe(true);
     expect(save).not.toHaveBeenCalled();
   });
 

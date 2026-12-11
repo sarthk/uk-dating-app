@@ -28,6 +28,24 @@ async function failureOf(promise: Promise<unknown>): Promise<ConsentApiError> {
 }
 
 describe('createConsentClient', () => {
+  it('loads the choices that count now under the member token, using the app names', async () => {
+    const { client, fetchImpl } = clientReplying(Response.json(state, { status: 200 }));
+
+    await expect(client.load('member-token')).resolves.toEqual(choices);
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://api.test/consents');
+    expect(init.headers).toEqual({ Authorization: 'Bearer member-token' });
+  });
+
+  it('reports an expired session, an unavailable service and a lost connection when loading', async () => {
+    const expired = clientReplying(new Response(null, { status: 401 }));
+    expect((await failureOf(expired.client.load('t'))).kind).toBe('session_expired');
+    const broken = clientReplying(new Response(null, { status: 500 }));
+    expect((await failureOf(broken.client.load('t'))).kind).toBe('unavailable');
+    const offline = clientReplying(new Error('offline'));
+    expect((await failureOf(offline.client.load('t'))).kind).toBe('unavailable');
+  });
+
   it('sends every choice with the wording version the member saw, under the member token', async () => {
     const { client, fetchImpl } = clientReplying(Response.json(state, { status: 200 }));
 
