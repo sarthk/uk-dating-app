@@ -105,6 +105,13 @@ describe('ProfileScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/preferences');
   });
 
+  it('leads to the screen for who they want to meet', async () => {
+    await renderWith(loading(existing));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Say who you want to meet' }));
+    expect(mockPush).toHaveBeenCalledWith('/meeting-preference');
+  });
+
   it('starts empty for a member with no profile and refuses to save without a goal', async () => {
     const save = jest.fn<ProfileClient['save']>();
     await renderWith(loading(newMember), save);

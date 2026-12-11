@@ -446,6 +446,14 @@ export default function ProfileScreen() {
       >
         <Text style={styles.buttonText}>Set your preferences</Text>
       </Pressable>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push('/meeting-preference')}
+        accessibilityRole="button"
+        accessibilityLabel="Say who you want to meet"
+      >
+        <Text style={styles.buttonText}>Say who you want to meet</Text>
+      </Pressable>
     </ScrollView>
   );
 }
