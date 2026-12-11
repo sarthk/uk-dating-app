@@ -44,7 +44,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T08.1b Navigation skeleton (Expo Router groups for sign-in and onboarding) and the phone number screen against the client; accessibility label tests.
   - [x] T08.1c Code screen: verify, route to date of birth (new number) or the app (member); resend and error states; accessibility label tests.
   - [x] T08.2a Date-of-birth screen (DD/MM/YYYY, calls `signUp`, shows the under-18 and lock-out refusals); accessibility label tests.
-  - [ ] T08.2b Consent screens for special category data.
+  - [x] T08.2b Consent screens for special category data.
   - [ ] T08.3 Face check screen (mock camera step); accessibility label tests.
 
 ## Phase 3 — Profiles and matching
