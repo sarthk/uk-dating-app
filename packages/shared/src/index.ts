@@ -59,3 +59,14 @@ export {
   preferencesBodySchema,
 } from './preferences.js';
 export type { Dealbreaker, Preferences, PreferencesBody } from './preferences.js';
+export {
+  DAILY_BATCH_MAX,
+  distanceKm,
+  filterCandidates,
+  pickDailyCandidates,
+  reasonForCandidate,
+  scoreCandidate,
+  sharedAvailability,
+  sharedInterests,
+} from './matching.js';
+export type { MatchProfile } from './matching.js';
