@@ -91,3 +91,38 @@ export function filterCandidates(
       meetsPreferences(candidate, viewer),
   );
 }
+
+export const DAILY_BATCH_MAX = 10;
+
+const INTEREST_POINTS = 2;
+const AVAILABILITY_POINTS = 1;
+const SAME_GOAL_POINTS = 3;
+const NEARNESS_POINTS = 3;
+const SHARED_CAP = 3;
+
+// Higher is a better fit. Only profile fit counts: shared interests, free times, goal and
+// nearness. Payment status is deliberately not an input (spec section 2, principle 2).
+export function scoreCandidate(viewer: MatchProfile, candidate: MatchProfile): number {
+  const interests = Math.min(sharedInterests(viewer, candidate).length, SHARED_CAP);
+  const slots = Math.min(sharedAvailability(viewer, candidate).length, SHARED_CAP);
+  const sameGoal = viewer.goal === candidate.goal ? SAME_GOAL_POINTS : 0;
+  const nearness =
+    NEARNESS_POINTS *
+    Math.max(0, 1 - distanceKm(viewer, candidate) / viewer.preferences.distanceKm);
+  return interests * INTEREST_POINTS + slots * AVAILABILITY_POINTS + sameGoal + nearness;
+}
+
+// Fewer, better matches (spec section 2, principle 3): the best 10 who pass the filter, or all of
+// them when fewer pass (the spec's 6 to 10 is a target, and we never pad with poor fits). Ties
+// break on id so the same input always gives the same batch.
+export function pickDailyCandidates(
+  viewer: MatchProfile,
+  candidates: MatchProfile[],
+  blockedIds: ReadonlySet<string>,
+): MatchProfile[] {
+  return filterCandidates(viewer, candidates, blockedIds)
+    .map((candidate) => ({ candidate, score: scoreCandidate(viewer, candidate) }))
+    .sort((a, b) => b.score - a.score || a.candidate.id.localeCompare(b.candidate.id))
+    .slice(0, DAILY_BATCH_MAX)
+    .map(({ candidate }) => candidate);
+}

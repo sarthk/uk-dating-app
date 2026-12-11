@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { distanceKm, filterCandidates, type MatchProfile } from './matching.js';
+import {
+  DAILY_BATCH_MAX,
+  distanceKm,
+  filterCandidates,
+  pickDailyCandidates,
+  scoreCandidate,
+  type MatchProfile,
+} from './matching.js';
 import { DEFAULT_PREFERENCES } from './preferences.js';
 
 // Leeds city centre, Ilkley (about 25 km away) and London.
@@ -119,5 +126,57 @@ describe('filterCandidates', () => {
     });
     const wide = member('me', { preferences: { ...DEFAULT_PREFERENCES, distanceKm: 30 } });
     expect(filterCandidates(wide, [wantsOlder, farAway, wrongGoal, noOverlap], none)).toEqual([]);
+  });
+});
+
+describe('pickDailyCandidates', () => {
+  const viewer = member('me', {
+    interests: ['walking', 'coffee', 'chess'],
+    availability: [
+      { day: 'sat', part: 'morning' },
+      { day: 'sun', part: 'morning' },
+    ],
+  });
+
+  it('puts better fits first', () => {
+    const weak = member('weak', { interests: [], availability: [], goal: 'not-sure' });
+    const mid = member('mid', { interests: ['walking'] });
+    const strong = member('strong', { interests: ['walking', 'coffee'] });
+    expect(ids(pickDailyCandidates(viewer, [weak, mid, strong], none))).toEqual([
+      'strong',
+      'mid',
+      'weak',
+    ]);
+  });
+
+  it('prefers nearer members when all else is equal', () => {
+    const wide = member('me', { preferences: { ...DEFAULT_PREFERENCES, distanceKm: 40 } });
+    const list = [member('far', ILKLEY), member('near')];
+    expect(ids(pickDailyCandidates(wide, list, none))).toEqual(['near', 'far']);
+  });
+
+  it('returns at most 10 and all of them when fewer than 10 fit', () => {
+    const many = Array.from({ length: 14 }, (_, i) => member(`m${String(i).padStart(2, '0')}`));
+    expect(pickDailyCandidates(viewer, many, none)).toHaveLength(DAILY_BATCH_MAX);
+    expect(pickDailyCandidates(viewer, many.slice(0, 4), none)).toHaveLength(4);
+  });
+
+  it('gives the same order every time, breaking ties on id', () => {
+    const list = [member('c'), member('a'), member('b')];
+    expect(ids(pickDailyCandidates(viewer, list, none))).toEqual(['a', 'b', 'c']);
+    expect(ids(pickDailyCandidates(viewer, [...list].reverse(), none))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('never picks anyone the filter removes', () => {
+    const list = [member('ok'), member('blocked'), member('pending', { status: 'pending' })];
+    expect(ids(pickDailyCandidates(viewer, list, new Set(['blocked'])))).toEqual(['ok']);
+  });
+
+  it('ignores payment status', () => {
+    const plain = member('a', { interests: [] });
+    const paying = { ...member('b', { interests: [] }), subscription: 'plus', boosted: true };
+    const scoreOf = (m: MatchProfile): number => scoreCandidate(viewer, m);
+    expect(scoreOf(paying)).toBe(scoreOf(member('b', { interests: [] })));
+    expect(ids(pickDailyCandidates(viewer, [paying, plain], none))).toEqual(['a', 'b']);
   });
 });
