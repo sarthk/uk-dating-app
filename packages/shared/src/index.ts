@@ -72,3 +72,5 @@ export {
   sharedInterests,
 } from './matching.js';
 export type { MatchProfile } from './matching.js';
+export { LIKE_COMMENT_MAX_LENGTH, likeBodySchema } from './likes.js';
+export type { LikeBody, LikeResponse } from './likes.js';

@@ -95,7 +95,8 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T13.3a Mobile client for `GET /matches/daily` with a context provider; tests.
   - [x] T13.3b Mobile "Today" screen with a reason on each card (loading, empty, error and retry states), linked from the profile screen; tests.
 - [ ] **T14 Likes and who-liked-you.** Depends on T13.
-  - [ ] T14.1 `likes` table; `POST /likes` with optional comment and daily cap (default 15, config).
+  - [x] T14.1a `likes` table (one like per pair, comment up to 300 characters); row-level security so members read only likes they sent or received from visible members, and can only like a visible member as themselves; tests.
+  - [x] T14.1b `POST /likes` with optional comment: validated shared schema, daily cap (`LIKES_DAILY_CAP`, default 15, UK day, invalid values stop the API starting), liking the same member twice changes nothing; tests.
   - [ ] T14.2 `GET /likes/incoming`, free.
   - [ ] T14.3 Mutual like creates a match; tests.
   - [ ] T14.4 Mobile likes screen.
