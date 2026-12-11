@@ -46,7 +46,7 @@ Work top to bottom. One task (T-number) per pull request. From T04 on, each task
   - [x] T08.2a Date-of-birth screen (DD/MM/YYYY, calls `signUp`, shows the under-18 and lock-out refusals); accessibility label tests.
   - [x] T08.2b Consent screens for special category data.
   - [x] T08.3a Mobile verification client (`startSession`) with member-safe error messages; tests.
-  - [ ] T08.3b Face check screen (mock camera step, then the result); accessibility label tests.
+  - [x] T08.3b Face check screen (mock camera step, then the result); accessibility label tests.
 
 ## Phase 3 — Profiles and matching
 
