@@ -64,11 +64,26 @@ describe('createProfileClient', () => {
     [401, 'session_expired'],
     [400, 'invalid'],
     [422, 'incomplete'],
-    [403, 'consent_needed'],
     [500, 'unavailable'],
   ] as const)('maps a %i reply to %s when saving', async (status, kind) => {
     const { client } = clientReplying(new Response(null, { status }));
     expect((await failureOf(client.save('t', { bio: 'x' }))).kind).toBe(kind);
+  });
+
+  it('blames consent for a 403 only when the save sent gender or orientation', async () => {
+    for (const changes of [{ gender: 'woman' }, { orientation: null }] as const) {
+      const { client } = clientReplying(new Response(null, { status: 403 }));
+      expect((await failureOf(client.save('t', changes))).kind).toBe('consent_needed');
+    }
+  });
+
+  it('gives an honest message for a 403 on other saves and on loading', async () => {
+    const saving = clientReplying(new Response(null, { status: 403 }));
+    const saveFailure = await failureOf(saving.client.save('t', { bio: 'x' }));
+    expect(saveFailure.kind).toBe('not_allowed');
+    expect(saveFailure.message).not.toMatch(/agree/);
+    const loading = clientReplying(new Response(null, { status: 403 }));
+    expect((await failureOf(loading.client.load('t'))).kind).toBe('not_allowed');
   });
 
   it('reports an expired session, an unavailable service and a lost connection when loading', async () => {

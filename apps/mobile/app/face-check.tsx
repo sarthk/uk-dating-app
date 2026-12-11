@@ -120,6 +120,7 @@ export default function FaceCheckScreen() {
           We are checking your result. Once you have passed, other members can see you. If it did
           not work, a person will take a look and we will let you know.
         </Text>
+        <Button label="Set up your profile" onPress={() => router.replace('/profile')} />
       </View>
     );
   }

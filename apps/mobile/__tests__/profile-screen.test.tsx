@@ -235,6 +235,27 @@ describe('ProfileScreen', () => {
     await waitFor(() => expect(screen.getByLabelText('Your name').props.value).toBe('Sam'));
   });
 
+  it('labels each radio group with its question', async () => {
+    const consents = consentsOf({ ...noConsent, gender: true, orientation: true });
+    await renderWith(loading(existing), undefined, consents);
+
+    expect(screen.getByLabelText('What are you looking for?')).toBeTruthy();
+    expect(await screen.findAllByLabelText('Who can see this?')).toHaveLength(2);
+  });
+
+  it('tells a member whose account is not allowed the truth, not that consent is missing', async () => {
+    const load = jest
+      .fn<ProfileClient['load']>()
+      .mockRejectedValue(
+        new ProfileApiError('not_allowed', 'Your account cannot do that just now.'),
+      );
+    await render(<ProfileScreen />, {
+      wrapper: withClients({ load, save: jest.fn<ProfileClient['save']>() }),
+    });
+
+    expect((await screen.findByRole('alert')).props.children).toMatch(/account cannot/);
+  });
+
   it('sends a signed-out visitor to the phone screen without loading anything', async () => {
     setSession(null);
     const load = loading(existing);

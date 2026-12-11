@@ -251,7 +251,11 @@ export default function ProfileScreen() {
           accessibilityHint={`Optional. Up to ${BIO_MAX_LENGTH} characters`}
         />
       </View>
-      <View style={styles.field} accessibilityRole="radiogroup">
+      <View
+        style={styles.field}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="What are you looking for?"
+      >
         <Text style={styles.label}>What are you looking for?</Text>
         {RELATIONSHIP_GOALS.map((option) => (
           <Pressable
@@ -336,7 +340,11 @@ export default function ProfileScreen() {
             accessibilityLabel="Gender"
             accessibilityHint="Optional. In your own words"
           />
-          <View accessibilityRole="radiogroup" style={styles.field}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Who can see this?"
+            style={styles.field}
+          >
             <Text style={styles.body}>Who can see this?</Text>
             {VISIBILITY_LEVELS.map((level) => (
               <Pressable
@@ -371,7 +379,11 @@ export default function ProfileScreen() {
             accessibilityLabel="Sexual orientation"
             accessibilityHint="Optional. In your own words"
           />
-          <View accessibilityRole="radiogroup" style={styles.field}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Who can see this?"
+            style={styles.field}
+          >
             <Text style={styles.body}>Who can see this?</Text>
             {VISIBILITY_LEVELS.map((level) => (
               <Pressable

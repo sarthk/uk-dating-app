@@ -2,7 +2,7 @@ import type { MeResponse, UpdateProfileBody } from '@uk-dating-app/shared';
 import { getApiBaseUrl } from './auth-client';
 
 export type ProfileApiErrorKind =
-  'session_expired' | 'invalid' | 'incomplete' | 'consent_needed' | 'unavailable';
+  'session_expired' | 'invalid' | 'incomplete' | 'consent_needed' | 'not_allowed' | 'unavailable';
 
 // Messages are written for members (UK English) and never repeat anything from the response.
 export class ProfileApiError extends Error {
@@ -37,6 +37,8 @@ export function createProfileClient(options: ProfileClientOptions = {}): Profile
     memberToken: string,
     init: { method: 'GET' } | { method: 'PATCH'; body: string },
     failure: string,
+    // True when the save sent gender or orientation, the only changes that need consent.
+    needsConsent = false,
   ): Promise<MeResponse> {
     const headers: Record<string, string> = { Authorization: `Bearer ${memberToken}` };
     if (init.method === 'PATCH') headers['Content-Type'] = 'application/json';
@@ -60,9 +62,16 @@ export function createProfileClient(options: ProfileClientOptions = {}): Profile
       );
     }
     if (response.status === 403) {
+      // The API also refuses suspended and under-18 accounts, so only blame consent when it fits.
+      if (needsConsent) {
+        throw new ProfileApiError(
+          'consent_needed',
+          'Please agree to us storing that information first.',
+        );
+      }
       throw new ProfileApiError(
-        'consent_needed',
-        'Please agree to us storing that information first.',
+        'not_allowed',
+        'Your account cannot do that just now. If you think this is a mistake, please contact support.',
       );
     }
     throw new ProfileApiError('unavailable', failure);
@@ -80,6 +89,7 @@ export function createProfileClient(options: ProfileClientOptions = {}): Profile
         memberToken,
         { method: 'PATCH', body: JSON.stringify(changes) },
         'We could not save your profile just now. Please try again shortly.',
+        'gender' in changes || 'orientation' in changes,
       ),
   };
 }
